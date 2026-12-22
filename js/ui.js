@@ -49,8 +49,8 @@ window.UI = (function () {
     function hpHeal() { const a = $('hpFill'), b = $('hpLag'); a.className = 'heal'; b.className = ''; a.style.transform = b.style.transform = 'scaleX(1)'; hpText(L.hpOf(foeStage), L.hpOf(foeStage)); setTimeout(() => (a.className = ''), 300); }
 
     let callT = 0;
-    function call(big, small = '', ms = 1500, key = '') {
-      const c = $('call'); clearTimeout(callT); c.innerHTML = `<span>${esc(big)}${key ? kbd(key) : ''}${small ? `<small>${esc(small)}</small>` : ''}</span>`;
+    function call(big, small = '', ms = 1500) {
+      const c = $('call'); clearTimeout(callT); c.innerHTML = `<span>${esc(big)}${small ? `<small>${esc(small)}</small>` : ''}</span>`;
       callT = setTimeout(() => c.replaceChildren(), ms);
     }
     // 허수아비 곁의 한 점(v)에 매달린 숫자. 화면 자리는 매 프레임 place가 다시 잡는다

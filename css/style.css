@@ -79,7 +79,6 @@ kbd:has(svg) { border: 0; padding: 0; min-width: 0; }
 
 #call { position: absolute; left: 0; right: 0; bottom: 23%; text-align: center; font: 500 clamp(32px, 5vw, 54px)/1.1 var(--disp); color: #fff; -webkit-text-stroke: 8px var(--deep); paint-order: stroke fill; }
 #call span { display: block; animation: pop .34s cubic-bezier(.2, 1.6, .4, 1) both; }
-#call kbd { height: 1.15em; min-width: 1.15em; font-size: .7em; border-width: 4px; border-radius: 9px; margin-left: .35em; background: var(--deep); -webkit-text-stroke: 0; }
 #call small { display: block; font: 500 .46em/1.4 var(--disp); color: var(--straw); -webkit-text-stroke-width: 5px; }
 @keyframes pop { from { transform: scale(1.7); opacity: 0; } }
 

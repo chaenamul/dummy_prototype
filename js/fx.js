@@ -133,8 +133,8 @@ window.FX = (function () {
       swing: (heavy) => hiss(0.2, 0.5, heavy ? 500 : 900, heavy ? 1500 : 3200, 1.4, 'bandpass', 0, 0.05),
       hit(k, metal) { tone(150, 0.16, 0.5 + k * 0.3, 'triangle', 55); hiss(0.12, 0.6, 1400, 300, 0.7); if (metal) ring(rnd(620, 720), 0.09, 0.5); },
       heal: () => { tone(420, 0.22, 0.07, 'sine', 840, 0.12); },
-      // 완벽 베기: 녹음된 소리의 본체가 0.1초 뒤에 시작하므로, 맞는 순간이 아니라 휘두르는 순간에 튼다
-      perfect() { if (!on() || !slash) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = slash; g.gain.value = 1.1; s.connect(g).connect(out); s.start(); },
+      // 완벽 베기: 녹음된 소리를 2배속으로. 휘두르는 순간에 부르고, 소리의 본체(0.05초 뒤)가 맞는 순간(0.1초 뒤)에 겹치게 늦춰 튼다
+      perfect() { if (!on() || !slash) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = slash; s.playbackRate.value = 2; g.gain.value = 1.1; s.connect(g).connect(out); s.start(ac.currentTime + 0.05); },
       crit: () => { hiss(0.3, 0.5, 5000, 900, 0.8); tone(90, 0.4, 0.7, 'sine', 36); },
       kill() { tone(1700, 0.9, 0.12, 'sine', 1650); tone(2560, 0.7, 0.07); hiss(0.5, 0.35, 7000, 2500, 2, 'bandpass', 0, 0.02); tone(80, 0.6, 0.85, 'sine', 30, 0.34); hiss(0.4, 0.5, 500, 120, 0.6, 'lowpass', 0.34); },
       step: (k = 1) => hiss(0.07 * Math.sqrt(k), 0.09 * k, rnd(500, 800), 260, 0.7),

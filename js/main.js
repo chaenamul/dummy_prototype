@@ -82,7 +82,7 @@
   function toggleInspect() {
     if (act === 'inspect') return endInspect();
     if (bench || craft || ui.isOpen() || player.moving) return;
-    if (!L.held(S)) return ui.call('손에 검이 없다', '', 900);
+    if (!L.held(S)) return ui.call('검이 필요합니다.', '', 900);
     if (auto) stopAuto();
     if (act !== 'idle' && act !== 'return') return;
     grab(); setAct('inspect'); Snd.hang(); for (const t of [1.5, 4.3]) after(t, () => { if (act === 'inspect' && Math.abs(actT - t) < 0.1) Snd.whirl(); });
@@ -131,7 +131,7 @@
 
   function press() {
     if (ui.isOpen() || craft || bench) return;
-    if (!L.held(S)) return ui.call('손에 검이 없다', '', 900);
+    if (!L.held(S)) return ui.call('검이 필요합니다.', '', 900);
     if (auto && act === 'charge') { held = true; autoSwing = false; return; } // 자동 중에도 직접 눌러 완벽 베기를 노릴 수 있다
     if ((act !== 'idle' && act !== 'inspect') || player.moving) return;
     held = true; autoSwing = false; charge = 0; grab(); setAct('charge');
@@ -210,8 +210,8 @@
   }
   function news() {
     const s = L.SHAPES.find((x) => x.unlock === S.stage && x.unlock > 1);
-    if (s) after(1.6, () => ui.call(`새 도안, ${s.name}`, s.note, 1900));
-    else if (S.stage === AUTO_FROM) after(1.6, () => ui.call('자동 베기', '', 2400, 'KeyQ'));
+    if (s) after(1.6, () => ui.call(`새 도안 해금, ${s.name}`, s.note, 1900));
+    else if (S.stage === AUTO_FROM) after(1.6, () => ui.call('자동 베기 해금', '', 1900));
   }
 
   // ── 자동 베기: 허수아비 앞 정해진 자리로 가서 계속 벤다 ──
@@ -219,8 +219,8 @@
   function toggleAuto() {
     if (craft || ui.isOpen()) return;
     if (auto) return stopAuto();
-    if (S.stage < AUTO_FROM) return ui.call('자동 베기', `${AUTO_FROM}단계부터`, 1000);
-    if (!L.held(S)) return ui.call('손에 검이 없다', '', 900);
+    if (S.stage < AUTO_FROM) return;
+    if (!L.held(S)) return ui.call('검이 필요합니다.', '', 900);
     if (bench) leaveBench();
     Snd.click(); if (act === 'charge') { held = false; grab(); setAct('return'); }
     auto = true; player.travel(POST, 0.6); ui.auto(true);
