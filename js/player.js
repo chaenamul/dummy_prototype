@@ -75,25 +75,5 @@ window.Player = (function () {
     return { P, EYE, update, travel, place, look, ray, hit, get moving() { return !!trip; } };
   }
 
-  // 화면에는 안 그려지고 그림자만 지는 몸
-  function shadow(scene) {
-    const T = THREE, m = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), root = new T.Group(), up = new T.Vector3(0, 1, 0);
-    const add = (geo, x, y, z, to = root) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.frustumCulled = false; to.add(o); return o; };
-    const limb = (r, len, x, y) => { const g = new T.Group(); g.position.set(x, y, 0); add(new T.CapsuleGeometry(r, len - r * 2, 3, 8), 0, -len / 2, 0, g); root.add(g); return g; };
-    add(new T.SphereGeometry(0.125, 12, 10), 0, 1.62, 0.02); add(new T.CylinderGeometry(0.05, 0.06, 0.16, 8), 0, 1.47, 0.02);
-    const chest = add(new T.CapsuleGeometry(0.17, 0.3, 4, 10), 0, 1.18, 0.02); chest.scale.set(1.15, 1, 0.72);
-    const hip = add(new T.CylinderGeometry(0.17, 0.2, 0.24, 10), 0, 0.88, 0.02); hip.scale.z = 0.75;
-    const legs = [-0.1, 0.1].map((x) => limb(0.075, 0.9, x, 0.88)), left = limb(0.05, 0.66, -0.25, 1.4), right = new T.Group(), arm = add(new T.CylinderGeometry(0.045, 0.05, 1, 8), 0, 0.5, 0, right);
-    root.add(right); scene.add(root);
-    const a = new T.Vector3(), d = new T.Vector3();
-    // 오른팔은 손에 든 검의 손잡이까지 뻗는다
-    return function update(P, grip) {
-      const v = Math.min(1, Math.hypot(P.vx, P.vz) / 4), s = Math.sin(P.bob) * 0.55 * v, air = P.ground ? 0 : 0.5;
-      root.position.set(P.x, P.y, P.z); root.rotation.y = P.yaw;
-      legs[0].rotation.x = s + air; legs[1].rotation.x = -s - air * 0.4; left.rotation.set(-s * 0.8 + air * 0.6, 0, -0.12);
-      root.updateMatrixWorld(); a.set(0.23, 1.38, 0); d.copy(grip); root.worldToLocal(d).sub(a);
-      const len = Math.min(0.75, d.length()); right.position.copy(a); right.quaternion.setFromUnitVectors(up, d.normalize()); right.scale.y = len; arm.visible = len > 0.05;
-    };
-  }
-  return { create, shadow };
+  return { create };
 })();

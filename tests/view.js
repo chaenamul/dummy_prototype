@@ -9,7 +9,7 @@ window.view = {
   async bench(tab) { await this.scene(); await bot.anvil(); await bot.wait(() => Game.bench); if (tab) bot.key('Digit' + tab); await bot.sleep(900); },
   async rack() { await this.scene(); await bot.slot(1); await bot.sleep(500); },
   async furnace() { await this.scene(); const f = Game.world.furnace; await bot.stand(f.x, f.z + 1.35, f.x, f.y, f.z); await bot.sleep(500); },
-  async inspect() { await this.foe(); bot.key('KeyN'); await bot.sleep(1100); },
+  async inspect() { await this.foe(); bot.key('KeyR'); await bot.sleep(1100); },
   async pause() { await this.foe(); bot.key('Escape'); await bot.sleep(300); },
   async forge() { await this.bench(2); bot.key('KeyF'); await bot.wait(() => Game.craft?.phase === 'beat' && Game.craft.t > 0.6); await bot.wait(() => Game.craft.scores.length || (bot.forge(), true)); await bot.wait(() => Game.craft.scores.length >= 2); },
   async perks() { await this.scene(); Game.S.taken = 8; Game.refresh(); bot.key('KeyK'); await bot.sleep(300); },

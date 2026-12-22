@@ -86,7 +86,7 @@ kbd:has(svg) { border: 0; padding: 0; min-width: 0; }
 #nums { position: absolute; inset: 0; overflow: hidden; }
 [data-mode=bench] #nums { display: none; }
 #nums div { position: absolute; left: 0; top: 0; }
-#nums b { position: absolute; white-space: nowrap; text-align: center; font: 500 38px/1 var(--disp); color: #fff; -webkit-text-stroke: 5px var(--deep); paint-order: stroke fill; animation: rise 1.05s cubic-bezier(.15, .8, .3, 1) both; }
+#nums b { position: absolute; white-space: nowrap; text-align: center; font: 500 38px/1 var(--disp); color: #fff; -webkit-text-stroke: 5px var(--deep); paint-order: stroke fill; transform: translate(-50%, -64%); animation: rise 1.05s cubic-bezier(.15, .8, .3, 1) both; }
 #nums small { display: block; font: 700 18px/1 var(--body); margin-bottom: 3px; -webkit-text-stroke-width: 4px; color: var(--straw); }
 #nums .perfect { font-size: 48px; color: var(--straw); }
 #nums .crit { font-size: 56px; color: #ff7a55; }
@@ -143,13 +143,6 @@ kbd:has(svg) { border: 0; padding: 0; min-width: 0; }
 .atk { font: 500 29px/1.2 var(--disp); }
 .atk small { font: 500 14px/1 var(--body); color: var(--soft); margin-right: 8px; vertical-align: 5px; }
 
-.reach { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
-.reach li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 14px; }
-.reach .bar { height: 10px; background: #061f21; border-radius: 5px; overflow: hidden; }
-.reach .bar i { display: block; height: 100%; background: var(--soft); border-radius: 5px; }
-.reach .ok .bar i { background: var(--red); }
-.reach b { font: 500 15px/1 var(--disp); text-align: right; }
-.reach .ok b { color: #ff8b6c; }
 
 .odds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
 .odds div { background: var(--deep); border-radius: 9px; padding: 8px 10px 9px; }
@@ -245,7 +238,8 @@ dd { margin: 0; font: 500 15px/1.4 var(--disp); text-align: right; }
 @media (max-width: 860px) and (orientation: portrait) {
   #panel { inset: auto 0 0 0; width: auto; height: 54%; }
   [data-mode=bench] #hud { inset: 0 0 54% 0; }
-  [data-mode=bench] #call { bottom: 34%; }
+  .touch #call { bottom: 37%; }
+  [data-mode=bench] #call, .touch[data-mode=bench] #call { bottom: 34%; }
   [data-mode=bench] #swing { bottom: 8px; }
   #call { font-size: clamp(28px, 7vw, 44px); }
   #nums b { font-size: 30px; } #nums .perfect { font-size: 38px; } #nums .crit { font-size: 44px; }

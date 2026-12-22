@@ -33,30 +33,30 @@
     return { name: '공허 결정' + (ROMAN[k] ?? ' ' + (k + 1)), color: '#120c1f', metal: 0.5, rough: 0.12, tex: 'stars', glow: VOID_HUES[k % VOID_HUES.length], gi: 2 };
   }
 
-  // atk: 공격력 배율, charge: 기 모으는 시간(초), rec: 후딜, zone: 완벽 구간 [시작, 끝]
+  // atk: 공격력 배율, charge: 기 모으는 시간(초), rec: 휘두르고 거두는 시간, zone: 완벽 구간 [시작, 끝]
   const SHAPES = [
-    { id: 'long', name: '장검', atk: 1, charge: 0.8, rec: 0.42, crit: 0.05, critX: 3, zone: [0.72, 0.92], unlock: 1, note: '모자람 없는 기본기' },
-    { id: 'dagger', name: '단검', atk: 0.55, charge: 0.36, rec: 0.28, crit: 0.05, critX: 3, zone: [0.62, 0.95], unlock: 2, note: '빨라서 골드벌이에 좋다' },
-    { id: 'saber', name: '곡도', atk: 0.85, charge: 0.72, rec: 0.4, crit: 0.25, critX: 3, zone: [0.74, 0.92], unlock: 5, note: '치명타 확률 25%' },
-    { id: 'great', name: '대검', atk: 2.2, charge: 1.6, rec: 0.75, crit: 0.05, critX: 3, zone: [0.8, 0.92], unlock: 9, note: '느리지만 한 방이 무겁다' },
-    { id: 'rapier', name: '세검', atk: 0.6, charge: 0.66, rec: 0.36, crit: 0.07, critX: 12, zone: [0.76, 0.92], unlock: 13, note: '치명타 확률 7%, 치명타 데미지 1,200%' },
+    { id: 'long', name: '장검', atk: 1, charge: 0.8, rec: 0.52, crit: 0.05, critX: 3, zone: [0.72, 0.92], unlock: 1, note: '모자람 없는 기본기' },
+    { id: 'dagger', name: '단검', atk: 0.55, charge: 0.36, rec: 0.38, crit: 0.05, critX: 3, zone: [0.62, 0.95], unlock: 2, note: '빨라서 골드벌이에 좋다' },
+    { id: 'saber', name: '곡도', atk: 0.85, charge: 0.72, rec: 0.5, crit: 0.25, critX: 3, zone: [0.74, 0.92], unlock: 5, note: '치명타 확률 25%' },
+    { id: 'great', name: '대검', atk: 2.2, charge: 1.6, rec: 0.85, crit: 0.05, critX: 3, zone: [0.8, 0.92], unlock: 9, note: '느리지만 한 방이 무겁다' },
+    { id: 'rapier', name: '세검', atk: 0.6, charge: 0.66, rec: 0.46, crit: 0.07, critX: 12, zone: [0.76, 0.92], unlock: 13, note: '치명타 확률 7%, 치명타 데미지 1,200%' },
   ];
   const SHAPE = Object.fromEntries(SHAPES.map((s) => [s.id, s]));
 
   // 레벨이 오를 때마다 하나씩 고르는 비급. 서로 다른 비급끼리는 곱해진다
   const PERKS = [
-    { id: 'power', name: '천근 완력', desc: '모든 데미지 +15%' },
-    { id: 'crit', name: '급소 읽기', desc: '치명타 확률 +5%', max: 14 },
-    { id: 'critx', name: '급소 파쇄', desc: '치명타 데미지 +40%' },
-    { id: 'perfect', name: '호흡법', desc: '완벽 베기 데미지 +20%' },
-    { id: 'zone', name: '매의 눈', desc: '완벽 구간 +10%', max: 5 },
-    { id: 'speed', name: '발도술', desc: '베기 시간 -4%', max: 5 },
-    { id: 'smith', name: '장인의 손', desc: '강화 성공률 +1%', max: 5 },
-    { id: 'quality', name: '좋은 모루', desc: '새로 제작하는 검의 품질 +10%' },
-    { id: 'haggle', name: '단골 흥정', desc: '강화 비용 -5%', max: 5 },
+    { id: 'power', name: '기초 근력', desc: '모든 데미지 +15%' },
+    { id: 'crit', name: '약점 읽기', desc: '치명타 확률 +5%', max: 14 },
+    { id: 'critx', name: '정밀', desc: '치명타 데미지 +40%' },
+    { id: 'perfect', name: '기합', desc: '완벽 베기 데미지 +20%' },
+    { id: 'zone', name: '안정된 자세', desc: '완벽 구간 +10%', max: 5 },
+    { id: 'speed', name: '발도술', desc: '공격 속도 +5%', max: 5 },
+    { id: 'smith', name: '작은 행운', desc: '강화 성공률 +1%', max: 5 },
+    { id: 'quality', name: '베테랑', desc: '새로 제작하는 검의 품질 +10%' },
+    { id: 'haggle', name: '절약가', desc: '강화 비용 -5%', max: 5 },
     { id: 'gold', name: '측정 수당', desc: '버는 골드 +10%' },
-    { id: 'first', name: '첫 칼', desc: '새 허수아비를 처음 벨 때 데미지 +100%', max: 4 },
-    { id: 'grudge', name: '쌓인 원한', desc: '열 번째 베기마다 데미지 +100%', max: 4 },
+    { id: 'first', name: '초살', desc: '새 허수아비를 처음 벨 때 데미지 +100%', max: 4 },
+    { id: 'grudge', name: '펜촉', desc: '열 번째 베기마다 데미지 +100%', max: 4 },
   ];
   const PERK = Object.fromEntries(PERKS.map((p) => [p.id, p]));
 
@@ -95,7 +95,7 @@
       critX: 0.4 * n('critx'),
       perfect: 2 + 0.2 * n('perfect'),
       zone: 1 + 0.1 * n('zone'),
-      time: Math.pow(0.96, n('speed')),
+      time: 1 / (1 + 0.05 * n('speed')),
       odds: 0.01 * n('smith'),
       quality: Math.pow(1.1, n('quality')),
       cost: Math.pow(0.95, n('haggle')),
@@ -109,6 +109,8 @@
   const CAP = 1e300; // 이 위로는 배정밀도가 넘친다
   const attack = (sw, m) => Math.min(CAP, matBase(sw.mat) * SHAPE[sw.shape].atk * sw.q * Math.pow(2, sw.lv) * m.dmg);
   const critOf = (sw, m) => Math.min(0.75, SHAPE[sw.shape].crit + m.crit);
+  // 공격 속도: 완벽 구간이 시작되자마자 뗄 때 1초에 휘두르는 횟수
+  const speedOf = (sw, m) => { const s = SHAPE[sw.shape]; return 1 / ((s.charge * s.zone[0] + s.rec) * m.time); };
   const critXOf = (sw, m) => SHAPE[sw.shape].critX + m.critX;
 
   // 값의 크기는 tests/balance.js의 자동 플레이로 맞췄다. 재료값이 수입보다 빨리 올라서
@@ -216,9 +218,9 @@
     const crit = rnd() < critOf(sw, m);
     let x = ch.x * (crit ? critXOf(sw, m) : 1) * (0.92 + 0.16 * rnd());
     const tags = [];
-    if (s.first && m.first > 1) { x *= m.first; tags.push('첫 칼'); }
+    if (s.first && m.first > 1) { x *= m.first; tags.push('초살'); }
     s.grudge++;
-    if (m.grudge > 1 && s.grudge >= 10) { x *= m.grudge; tags.push('쌓인 원한'); s.grudge = 0; }
+    if (m.grudge > 1 && s.grudge >= 10) { x *= m.grudge; tags.push('펜촉'); s.grudge = 0; }
     const dmg = Math.min(CAP, Math.max(1, Math.floor(attack(sw, m) * x)));
     const kill = dmg >= hp;
     const gold = Math.ceil(dmg * m.gold) + (kill ? hp * 3 : 0);
@@ -297,13 +299,23 @@
   }
   const fmt = (x) => { const [n, u] = parts(x); return n + (u.split(' ')[0].length > 1 ? ' ' : '') + u; };
 
+  // 데미지 숫자용: 바로 아래 단위까지 읽는다. 6억 5821만
+  function fmtLong(x) {
+    if (!(x >= 1e4) || x >= 1e136) return fmt(x);
+    x *= 1 + 1e-12; let tail = '', u = 0;
+    if (x >= 1e72) { x /= 1e68; tail = ' 무량대수'; }
+    while (u < UNITS.length - 1 && x >= pow10(4 * (u + 1))) u++;
+    const q = Math.floor(x / pow10(4 * (u - 1))), name = (n, k) => n + (UNITS[k].length > 1 ? ' ' : '') + UNITS[k];
+    return name(Math.floor(q / 1e4), u) + (q % 1e4 ? ' ' + name(q % 1e4, u - 1) : '') + tail;
+  }
+
   // +10으로, +9로: 끝소리에 맞춘 조사
   const ro = (n) => n + ([0, 3, 6].includes(n % 10) ? '으로' : '로');
 
   const api = {
     MATERIALS, SHAPES, SHAPE, PERKS, PERK, UNITS, MAX_LV, RACK, GOAL, LAST, HITS, DROP_FROM, safeRate, ODDS, BREAKS,
-    material, hpOf, dummyTier, dummyRank, dummyName, mods, attack, critOf, critXOf, matCost, enhCost, enhOdds, zoneOf, chargeMult,
-    qualityOf, gradeOf, needOf, levelOf, owed, fresh, revive, held, swords, hasRoom, spend, craft, swapRack, strike, nextOffer, takePerk, enhance, meltValue, melt, parts, fmt, ro,
+    material, hpOf, dummyTier, dummyRank, dummyName, mods, attack, critOf, critXOf, speedOf, matCost, enhCost, enhOdds, zoneOf, chargeMult,
+    qualityOf, gradeOf, needOf, levelOf, owed, fresh, revive, held, swords, hasRoom, spend, craft, swapRack, strike, nextOffer, takePerk, enhance, meltValue, melt, parts, fmt, fmtLong, ro,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;

@@ -25,6 +25,9 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 {
   const cases = [[1, '1'], [9999, '9,999'], [1e4, '1만'], [34200, '3.42만'], [12345678, '1,234만'], [1e8, '1억'], [1e52, '1 항하사'], [1e68, '1 무량대수'], [1e72, '1만 무량대수']];
   for (const [x, t] of cases) assert.equal(L.fmt(x), t);
+  const long = [[9999, '9,999'], [34200, '3만 4200'], [1e8, '1억'], [100009999, '1억'], [658213456, '6억 5821만'], [4.67e16, '4경 6700조'], [1.5e68, '1 무량대수 5000 불가사의'], [3.45e76, '3억 4500만 무량대수']];
+  for (const [x, t] of long) assert.equal(L.fmtLong(x), t);
+  for (let n = 1; n <= 134; n++) assert.equal(L.fmtLong(L.hpOf(n)).replace(/,/g, ''), L.fmt(L.hpOf(n)).replace(/,/g, ''));
   for (let n = 1; n <= 134; n++) assert(/^1(0|00|,000)?( ?\D+)?$/.test(L.fmt(L.hpOf(n))), n + ': ' + L.fmt(L.hpOf(n)));
 }
 {
@@ -46,7 +49,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
   for (let lv = 8; lv < L.MAX_LV; lv++) assert(rate(lv) > rate(lv - 1) + 0.4, '안전 강화 비율 +' + lv);
 }
 {
-  // 비급: 첫 칼과 쌓인 원한은 +100%씩 최대 +400%, 다른 수치와는 곱해진다
+  // 비급: 초살과 펜촉은 +100%씩 최대 +400%, 다른 수치와는 곱해진다
   assert.equal(L.mods({ first: 4, grudge: 9 }).first, 5);
   assert.equal(L.mods({ first: 4, grudge: 9 }).grudge, 5);
   const hit = (perks) => { const s = L.fresh(); L.craft(s, 0, 'long', [1, 1, 1, 1, 1]); s.hand.lv = 0; s.hand.q = 1; s.stage = 50; s.hand.mat = 5; s.perks = perks; s.grudge = 9; return L.strike(s, 'auto', () => 0.5).dmg; };
@@ -108,7 +111,7 @@ function play(seed, skill, cap) {
     walk(false);
     const sh = L.SHAPE[sw.shape], z = L.zoneOf(sw.shape, m), stage = s.stage;
     const r = L.strike(s, R() < skill ? (z[0] + z[1]) / 2 : R() < 0.5 ? z[0] * 0.8 : 1, R);
-    t += (sh.charge * 0.85 + sh.rec) * m.time + 0.25;
+    t += (sh.charge * 0.85 + sh.rec) * m.time + 0.15;
     if (r.kill) { at[stage] = t; t += 2.2; }
   }
   return { t, at, s, brk, tierAt };

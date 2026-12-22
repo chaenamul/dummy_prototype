@@ -22,7 +22,7 @@ window.lockTest = async function () {
   await bot.sleep(1400); bot.key('KeyW'); await bot.sleep(80); ok('다음 입력에 다시 고정', ['걷기', false, true], state());
   await bot.anvil(); await bot.sleep(100); ok('모루 E: 커서 나옴', ['모루', false, false], state());
   await esc(); ok('모루 메뉴에서 Esc: 닫히고 바로 고정', ['걷기', false, true], state()); ok('  시점이 돈다', true, await turns());
-  await bot.wait(() => Game.act === 'idle'); bot.key('KeyN'); await bot.sleep(400); ok('살펴보기', 'inspect', Game.act);
+  await bot.wait(() => Game.act === 'idle'); bot.key('KeyR'); await bot.sleep(400); ok('살펴보기', 'inspect', Game.act);
   await esc(); ok('살펴보기에서 Esc: 정보창만 닫힘', ['걷기', false, false, true], [...state(), Game.act !== 'inspect']); ok('  시점이 돈다', true, await turns());
   await bot.sleep(1400); bot.key('KeyW'); await bot.wait(() => Game.act === 'idle'); bot.key('KeyQ'); await bot.sleep(1000); ok('자동 베기 켜짐', true, Game.auto);
   await esc(); ok('자동 베기 중 Esc: 일시정지', ['일시정지', true, false, true], [...state(), Game.auto]);

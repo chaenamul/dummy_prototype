@@ -4,12 +4,6 @@ window.UI = (function () {
   const L = Logic, f = L.fmt, $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const pct = (p) => (+(p * 100).toFixed(1)).toLocaleString('en-US') + '%';
-  // 체력 대비 데미지. 모자란 값이 100%로 보이지 않게 내림한다
-  function share(r) {
-    const p = r * 100; if (p >= 10) return f(Math.floor(p)) + '%';
-    if (p < 0.01) return '0.01% 미만';
-    const d = p >= 1 ? 10 : p >= 0.1 ? 100 : 1000; return Math.floor(p * d) / d + '%';
-  }
 
   // ── 단축키 아이콘 ──
   const MOUSE = '<svg viewBox="0 0 20 26" width="16" height="21" aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="23" rx="8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M10 2v9H2v-1.5A7.5 7.5 0 0 1 10 2z" fill="currentColor"/></svg>';
@@ -17,7 +11,7 @@ window.UI = (function () {
   const kbd = (code) => `<kbd>${LABEL[code] || code.replace(/^(Key|Digit)/, '')}</kbd>`;
   // 단축키가 붙은 버튼. 누르면 main.js가 data-key로 이 버튼을 찾는다
   const btn = (key, label, o = '', after = '') => `<button type="button" data-key="${key}" ${o}><span>${label}${/disabled/.test(o) ? '' : kbd(key)}</span>${after}</button>`;
-  const CONTROLS = `<li>${['W', 'A', 'S', 'D'].map((k) => kbd('Key' + k)).join('')}이동</li><li>${kbd('Space')}점프</li><li>${kbd('Mouse')}누르고 있다가 떼서 베기</li><li>${kbd('KeyN')}무기 살펴보기</li>`;
+  const CONTROLS = `<li>${['W', 'A', 'S', 'D'].map((k) => kbd('Key' + k)).join('')}이동</li><li>${kbd('Space')}점프</li><li>${kbd('Mouse')}차지/공격</li><li>${kbd('KeyR')}무기 살펴보기</li>`;
 
   function create(world, act) {
     let S = null, tab = 'up', pickMat = 0, pickShape = 'long', lastBody = '';
@@ -64,9 +58,11 @@ window.UI = (function () {
     function number(text, tag, cls, v) {
       const d = document.createElement('div'), b = document.createElement('b'); b.className = cls;
       if (tag) { const s = document.createElement('small'); s.textContent = tag; b.append(s); }
-      b.append(text); d.append(b); $('nums').append(d); const n = { d, v }; floats.push(n); setTimeout(() => { d.remove(); floats.splice(floats.indexOf(n), 1); }, 1100);
+      b.append(text); d.append(b); $('nums').append(d); const w = b.offsetWidth, max = innerWidth * 0.94, n = { d, v, half: Math.min(w, max) / 2 + 4 };
+      if (w > max) b.style.fontSize = parseFloat(getComputedStyle(b).fontSize) * max / w + 'px'; // 좁은 화면에서는 긴 숫자를 줄인다
+      floats.push(n); setTimeout(() => { d.remove(); floats.splice(floats.indexOf(n), 1); }, 1100);
     }
-    function place(toScreen) { for (const { d, v } of floats) { const p = toScreen(v); d.style.visibility = p ? '' : 'hidden'; if (p) d.style.transform = `translate(${p[0].toFixed(1)}px, ${p[1].toFixed(1)}px)`; } }
+    function place(toScreen) { for (const { d, v, half } of floats) { const p = toScreen(v), w = innerWidth; d.style.visibility = p ? '' : 'hidden'; if (p) d.style.transform = `translate(${(p[0] > 0 && p[0] < w ? Math.max(half, Math.min(w - half, p[0])) : p[0]).toFixed(1)}px, ${p[1].toFixed(1)}px)`; } }
     function gauge(c, zone, state) {
       $('fill').style.transform = `scaleX(${Math.min(1, c)})`;
       if (zone) { $('zone').style.left = zone[0] * 100 + '%'; $('zone').style.width = (zone[1] - zone[0]) * 100 + '%'; }
@@ -102,18 +98,15 @@ window.UI = (function () {
       const sw = S.hand; if (!sw) return '';
       const m = L.mods(S.perks), a = L.attack(sw, m), sh = L.SHAPE[sw.shape], max = sw.lv >= L.MAX_LV;
       return `<h2><span>${esc(title(sw))}</span><span>+${sw.lv}</span></h2><p class="muted">${esc(sw.grade)}, ${L.material(sw.mat).name} ${sh.name}</p><p class="atk"><small>공격력</small>${f(a)}</p>
-        ${dl([['완벽 베기', f(a * m.perfect)], ['완벽 + 치명타', f(a * m.perfect * L.critXOf(sw, m))]])}${dl([...spec(m, sw), ['품질', pct(sw.q)], ['베기 시간', `${(sh.charge * m.time).toFixed(2)}초`]])}${dl([[max ? '최고 강화' : `+${sw.lv + 1} 성공 확률`, max ? '+20' : pct(L.enhOdds(sw, m).ok)]])}
-        <button type="button" class="close">${kbd('KeyN')}닫기</button>`;
+        ${dl([...spec(m, sw), ['품질', pct(sw.q)], ['공격 속도', L.speedOf(sw, m).toFixed(2)]])}${dl([[max ? '최고 강화' : `+${sw.lv + 1} 성공 확률`, max ? '+20' : pct(L.enhOdds(sw, m).ok)]])}
+        <button type="button" class="close">${kbd('KeyR')}닫기</button>`;
     }
 
     // ── 모루 메뉴: 본문과, 화면 아래 가운데에 놓일 동작 버튼 ──
     function upHTML() {
       const sw = L.held(S);
       if (!sw) return ['<p class="muted">손에 든 검이 없다.</p>', ''];
-      const m = L.mods(S.perks), a = L.attack(sw, m), hp = L.hpOf(S.stage), cx = L.critXOf(sw, m);
-      const rows = [['보통 베기', a], ['완벽 베기', a * m.perfect], ['완벽 + 치명타', a * m.perfect * cx]].map(([n, v]) => {
-        const r = v / hp; return `<li class="${r >= 1 ? 'ok' : ''}"><span>${n}</span><span class="bar"><i style="width:${Math.max(2, Math.min(100, r * 100))}%"></i></span><b>${share(r)}</b></li>`;
-      }).join('');
+      const m = L.mods(S.perks), a = L.attack(sw, m);
       let up, acts = '';
       if (sw.lv >= L.MAX_LV) up = '<section><h2>최고 강화 +20</h2></section>';
       else {
@@ -128,7 +121,7 @@ window.UI = (function () {
       const own = best(), nc = L.matCost(own + 1), np = Math.min(1, S.gold / nc);
       const next = `<section><h2><span><small>다음 재료</small> ${L.material(own + 1).name}</span><small>${f(nc)} 골드</small></h2><div class="track"><i class="gold" style="width:${np * 100}%"></i></div></section>`;
       return [`<div class="split"><section><div class="mine"><img src="${thumb(sw)}" alt=""><h2><span>${esc(title(sw))}</span><span>+${sw.lv}</span></h2>
-        <p class="atk"><small>공격력</small>${f(a)}</p>${dl(spec(m, sw).slice(0, 2))}<p class="muted">${S.stage}단계 체력 대비</p><ul class="reach">${rows}</ul></div></section><div>${up}${next}</div></div>`, acts];
+        <p class="atk"><small>공격력</small>${f(a)}</p>${dl(spec(m, sw).slice(0, 2))}</div></section><div>${up}${next}</div></div>`, acts];
     }
     function makeHTML() {
       const m = L.mods(S.perks), top = maxMat(), lo = Math.max(0, top - 2), room = L.hasRoom(S);

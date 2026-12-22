@@ -22,14 +22,14 @@
   const after = (t, fn) => queue.push({ t, fn });
 
   const ui = UI.create(world, { craft: startCraft, enhance: doEnhance, use, leave: leaveBench, strike: craftHit, quit: quitCraft, auto: toggleAuto, mute: toggleMute, pause, inspect: toggleInspect, perks });
-  const player = Player.create(world.solid, Snd.step, () => Snd.step(2.4)), shade = Player.shadow(scene), grip = new T.Vector3();
+  const player = Player.create(world.solid, Snd.step, () => Snd.step(2.4));
   function refresh() { ui.refresh(); hangRack(); mark(); touch(); zone = null; }
 
   // ── 손에 든 검 ──
   const hand = new T.Group(); world.rig.add(hand);
   // 손에 든 검은 벽이나 용광로보다 앞에 그려 묻히지 않게 한다. 허수아비를 베거나 용광로에 넣을 때는 그대로 파고든다
   const near = (k) => (r) => { r.getContext().depthRange(0, act === 'melt' || (act === 'swing' && aim.foe) ? 1 : k); }, front = near(0.05), back = near(1);
-  const ahead = (o) => { if (o.isMesh) { o.onBeforeRender = front; o.onAfterRender = back; } };
+  const ahead = (o) => { if (o.isMesh) { o.castShadow = false; o.onBeforeRender = front; o.onAfterRender = back; } };
   let sword = null, swordKey = '';
   function wield() {
     const sw = L.held(S), k = sw ? Sword.keyOf(sw) : '';
@@ -140,7 +140,7 @@
   function swing(c) {
     grab(); setAct('swing');
     const sw = L.held(S), heavy = sw.shape === 'great';
-    Snd.swing(heavy);
+    if (c !== 'auto' && aim.foe && dummy && !wob.drop && L.chargeMult(c, zoneNow(), L.mods(S.perks)).kind === 'perfect') Snd.perfect(); else Snd.swing(heavy);
     after(0.045, () => fx.swoosh(CUT, Sword.glowColor(sw.lv) || L.material(sw.mat).glow || '#fff3d0', heavy ? 1.2 : sw.shape === 'dagger' ? 0.8 : 1));
     after(0.1, () => impact(c));
   }
@@ -169,12 +169,12 @@
     const face = Math.atan2(player.P.x, player.P.z), r = L.strike(S, c), ratio = r.dmg / r.hp, k = Math.min(1, Math.max(0, 1 + Math.log10(ratio) / 3));
     fx.setFace(face); wob.q.setFromAxisAngle(camera.up, face);
     const tags = [JUDGE[r.kind], ...r.tags, r.crit ? '치명타' : ''].filter(Boolean).join(' ');
-    ui.number(L.fmt(r.dmg), tags, r.crit ? 'crit' : r.kind === 'perfect' ? 'perfect' : c !== 'auto' && r.kind !== 'perfect' && c < zoneNow()[0] * 0.7 ? 'weak' : '', beside(face, (Math.random() - 0.5) * 0.3, 1.62));
+    ui.number(L.fmtLong(r.dmg), tags, r.crit ? 'crit' : r.kind === 'perfect' ? 'perfect' : c !== 'auto' && r.kind !== 'perfect' && c < zoneNow()[0] * 0.7 ? 'weak' : '', beside(face, (Math.random() - 0.5) * 0.3, 1.62));
     ui.hpHit(r.dmg, r.hp);
     fx.chip(at, Math.round(8 + 22 * k), dummy.chip, 1.4 + 1.6 * k, { x: -0.8, y: 0.3 });
     if (dummy.metal || r.crit) fx.sparks(at, 16, r.crit ? '#ff6a3a' : '#ffd08a', 3.4);
     fx.shake(0.16 + 0.34 * k + (r.crit ? 0.2 : 0)); world.kick(-0.03 - 0.05 * k);
-    Snd.hit(k, dummy.metal && r.kind !== 'perfect'); if (r.kind === 'perfect') Snd.perfect(); if (r.crit) Snd.crit();
+    Snd.hit(k, dummy.metal && r.kind !== 'perfect'); if (r.crit) Snd.crit();
     if (r.kill) return cutDown(r, ratio, face);
     wob.vz += 2.2 + 5 * k; wob.vx -= 1.6 + 3 * k;
     slow = 0.05; slowT = 0.035 + 0.05 * k;
@@ -297,7 +297,7 @@
     const h = new T.Mesh(World.merge([
       box(0.13, 0.092, 0.092, '#59636a', 0, NECK), box(0.034, 0.104, 0.104, '#a3adb4', FACE - 0.017, NECK), box(0.034, 0.104, 0.104, '#8b969d', 0.017 - FACE, NECK), box(0.03, 0.02, 0.03, '#c8973f', 0, NECK + 0.052),
       { geo: World.cyl(0.015, 0.019, NECK + TAIL, 10), color: '#8a5a30', m: World.M(0, (NECK - TAIL) / 2, 0) }, ...wrap]), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.3 }));
-    h.castShadow = true; hammer.add(h);
+    hammer.add(h);
   }
   const spot = new T.Mesh(new T.PlaneGeometry(0.34, 0.34), new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, uniforms: { c: { value: new T.Color('#ffb340') }, k: { value: 1 } }, vertexShader: 'varying vec2 q; void main(){ q = uv*2.-1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; uniform vec3 c; uniform float k; void main(){ float r = length(q); float a = pow(max(0.,1.-r),2.)*1.3 + smoothstep(.08,0.,abs(r-.62))*.9; gl_FragColor = vec4(c*1.6, a*k); }' }));
   spot.rotation.x = -Math.PI / 2; spot.visible = false; spot.renderOrder = 7; scene.add(spot);
@@ -386,7 +386,7 @@
       const sw = L.craft(S, c.mat, c.shape, c.scores); c.phase = 'reveal'; c.t = 0;
       c.out = new T.Group(); const nu = Sword.build(sw); nu.position.y = -c.mid + 0.08; c.out.add(nu); scene.add(c.out); Snd.up(sw.grade === '걸작' ? 12 : 3); if (sw.grade === '걸작') Snd.fanfare();
       fx.sparks(new T.Vector3(A.x, A.y + 0.35, A.z), sw.grade === '걸작' ? 70 : 26, '#ffe08a', 1.8, { size: 0.6, g: 2 });
-      ui.swordModal(sw, (name) => { if (name) sw.name = name; endCraft(); });
+      ui.swordModal(sw, (name) => { if (name) sw.name = name; endCraft(); leaveBench(); });
     });
   }
   function quitCraft() { if (craft && !craft.paid) endCraft(); }
@@ -462,7 +462,7 @@
       if (!autoSwing) { hand.position.x += (Math.random() - 0.5) * 0.006 * charge; ui.gauge(charge, z, inside ? 'hit' : 'on'); }
       if (autoSwing) { ui.gauge(charge, z, ''); if (charge >= z[0] * 0.98) swing('auto'); }
     }
-    const total = 0.1 + sh.rec * m.time;
+    const total = sh.rec * m.time;
     if (act === 'swing') swingPose(Math.min(actT, total), total);
     if (act === 'inspect') lookPose(actT);
     if (act === 'melt') mix(from, POSE.feed, smooth(unit(actT / 0.3)));
@@ -523,7 +523,6 @@
     if (far > 0.001) world.frame(ins);
     world.update(real, time);
     aimCamera(real, fx.update(dt, time)); camera.updateMatrixWorld(); ui.place(toScreen);
-    shade(player.P, hand.getWorldPosition(grip));
     world.renderer.render(scene, camera);
     if (dirty > 0 && (dirty -= real) <= 0) save();
   }
@@ -608,7 +607,7 @@
     const b = ui.hotkey(e.code);
     if (b) { e.preventDefault(); if (!e.repeat) b.click(); return; }
     if (ui.isOpen()) return;
-    if (e.code === 'KeyN') { if (!e.repeat) toggleInspect(); return; }
+    if (e.code === 'KeyR') { if (!e.repeat) toggleInspect(); return; }
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && !bench && !craft) jump = true; return; }
     if (e.code.startsWith('Arrow')) e.preventDefault();
     keys.add(e.code);
@@ -635,7 +634,7 @@
     queue.length = 0; clearPieces(); paused = auto = bench = held = false; meltSure = 0; seenLv = L.levelOf(S.spent); keys.clear();
     ui.set(S); spawn(false); player.place(POST); wield(); layBlade(); hand.position.copy(POSE.away.p); hand.quaternion.copy(POSE.away.q); grab(); setAct('return');
     $('hud').hidden = false; $('panel').hidden = true; Snd.setMute(S.opts.mute); ui.auto(false); refresh(); mark(); layout();
-    if (!L.swords(S).length) after(0.8, () => ui.call('모루에서 첫 검을 제작한다', '', 2600));
+    if (!L.swords(S).length) after(0.8, () => ui.call('모루에서 검을 제작하세요.', '', 2600));
     if (L.owed(S)) after(0.8, perks);
   }
   function start(hot) {

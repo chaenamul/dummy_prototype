@@ -113,12 +113,13 @@ window.FX = (function () {
 
   // ── 소리 ──
   const Sound = (function () {
-    let ac = null, out = null, noise = null, mute = false;
+    let ac = null, out = null, noise = null, slash = null, mute = false;
     function wake() {
       if (!ac) {
         const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
         ac = new A(); const comp = ac.createDynamicsCompressor(); out = ac.createGain(); out.gain.value = mute ? 0 : 0.55; out.connect(comp).connect(ac.destination);
         noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        ac.decodeAudioData(Uint8Array.from(atob(window.SOUNDS.perfect), (c) => c.charCodeAt(0)).buffer, (b) => { slash = b; });
       }
       if (ac.state === 'suspended') ac.resume().catch(() => {});
     }
@@ -132,17 +133,8 @@ window.FX = (function () {
       swing: (heavy) => hiss(0.2, 0.5, heavy ? 500 : 900, heavy ? 1500 : 3200, 1.4, 'bandpass', 0, 0.05),
       hit(k, metal) { tone(150, 0.16, 0.5 + k * 0.3, 'triangle', 55); hiss(0.12, 0.6, 1400, 300, 0.7); if (metal) ring(rnd(620, 720), 0.09, 0.5); },
       heal: () => { tone(420, 0.22, 0.07, 'sine', 840, 0.12); },
-      // 슁: 칼날이 짧게 쓸리며 치솟고 바로 끊긴다. 0.2초 안에 사라져 허수아비가 부서지는 소리를 덮지 않는다
-      perfect() {
-        if (!on()) return; const t = ac.currentTime;
-        hiss(0.11, 1.8, 5200, 13500, 1.1, 'bandpass', 0, 0.003);
-        const src = ac.createBufferSource(); src.buffer = noise; src.loop = true; src.start(t, Math.random() * 0.5); src.stop(t + 0.3);
-        [[4130, 1, 0.27], [5870, 1, 0.25], [8240, 0.8, 0.2], [11300, 0.6, 0.16]].forEach(([f, v, d]) => {
-          const b = ac.createBiquadFilter(), g = ac.createGain(); b.type = 'bandpass'; b.Q.value = 28; b.frequency.setValueAtTime(f * 0.62, t); b.frequency.exponentialRampToValueAtTime(f, t + 0.045);
-          env(g, t, 0.005, v * 4.5, d); src.connect(b).connect(g).connect(out);
-          tone(f * 0.8, d, v * 0.12, 'sine', f, 0, 0.004);
-        });
-      },
+      // 완벽 베기: 녹음된 소리의 본체가 0.1초 뒤에 시작하므로, 맞는 순간이 아니라 휘두르는 순간에 튼다
+      perfect() { if (!on() || !slash) return; const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = slash; g.gain.value = 1.1; s.connect(g).connect(out); s.start(); },
       crit: () => { hiss(0.3, 0.5, 5000, 900, 0.8); tone(90, 0.4, 0.7, 'sine', 36); },
       kill() { tone(1700, 0.9, 0.12, 'sine', 1650); tone(2560, 0.7, 0.07); hiss(0.5, 0.35, 7000, 2500, 2, 'bandpass', 0, 0.02); tone(80, 0.6, 0.85, 'sine', 30, 0.34); hiss(0.4, 0.5, 500, 120, 0.6, 'lowpass', 0.34); },
       step: (k = 1) => hiss(0.07 * Math.sqrt(k), 0.09 * k, rnd(500, 800), 260, 0.7),
