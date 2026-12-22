@@ -1,0 +1,27 @@
+// 화면별 상태를 한 번에 만든다: await import('/tests/bot.js'); await import('/tests/view.js'); await view.bench()
+window.view = {
+  async scene(stage = 14, hand = { mat: 3, shape: 'long', lv: 11 }) {
+    if (!document.querySelector('#modal').hidden) bot.key('Escape'); if (Game.bench) bot.key('Escape');
+    bot.scene(stage, hand, [{ mat: 1, shape: 'saber', lv: 3 }, { mat: 2, shape: 'great', lv: 7 }, null, { mat: 2, shape: 'dagger', lv: 12 }]);
+    Object.assign(Game.S, { gold: 6e18, spent: 4.2e17, taken: 9, offer: null, perks: { power: 3, crit: 2, zone: 1, first: 1, gold: 2 } }); Game.refresh(); await bot.sleep(600);
+  },
+  async foe() { await this.scene(); Game.player.place({ x: 0.5, z: 2.9, yaw: 0.17, pitch: -0.06 }); await bot.sleep(500); },
+  async bench(tab) { await this.scene(); await bot.anvil(); await bot.wait(() => Game.bench); if (tab) bot.key('Digit' + tab); await bot.sleep(900); },
+  async rack() { await this.scene(); await bot.slot(1); await bot.sleep(500); },
+  async furnace() { await this.scene(); const f = Game.world.furnace; await bot.stand(f.x, f.z + 1.35, f.x, f.y, f.z); await bot.sleep(500); },
+  async inspect() { await this.foe(); bot.key('KeyN'); await bot.sleep(1100); },
+  async pause() { await this.foe(); bot.key('Escape'); await bot.sleep(300); },
+  async forge() { await this.bench(2); bot.key('KeyF'); await bot.wait(() => Game.craft?.phase === 'beat' && Game.craft.t > 0.6); await bot.wait(() => Game.craft.scores.length || (bot.forge(), true)); await bot.wait(() => Game.craft.scores.length >= 2); },
+  async perks() { await this.scene(); Game.S.taken = 8; Game.refresh(); bot.key('KeyK'); await bot.sleep(300); },
+  // README 그림용 번호표. [선택자 또는 세계 좌표, 가로 비율, 세로 비율] 순서대로 1, 2, 3…
+  tag(list) {
+    this.untag(); const box = document.createElement('div'); box.id = 'tags'; document.body.append(box);
+    list.forEach(([at, fx = 0, fy = 0], i) => {
+      let x, y; if (typeof at === 'string') { const r = document.querySelector(at).getBoundingClientRect(); x = r.left + r.width * fx; y = r.top + r.height * fy; }
+      else { const v = new THREE.Vector3(...at).project(Game.world.camera); x = (v.x + 1) / 2 * innerWidth; y = (1 - v.y) / 2 * innerHeight; }
+      const b = document.createElement('b'); b.textContent = i + 1; box.append(b);
+      b.style.cssText = `position:fixed;z-index:99;left:${Math.min(innerWidth - 16, Math.max(16, x))}px;top:${Math.min(innerHeight - 16, Math.max(16, y))}px;width:28px;height:28px;margin:-14px;border-radius:50%;background:#fff;color:#0a2c2e;border:3px solid #ec4c2c;font:700 15px/22px sans-serif;text-align:center;box-sizing:border-box`;
+    });
+  },
+  untag() { document.querySelector('#tags')?.remove(); },
+};
