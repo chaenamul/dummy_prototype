@@ -4,11 +4,14 @@
   'use strict';
 
   // ── 데이터 ────────────────────────────────────────────────
-  // 재료 한 단계 = 공격력 1만 배. 허수아비 네 단계(×10⁴)와 맞물린다.
+  // 재료 한 단계마다 공격력이 뛰는 폭은 STEPS를 따른다. 초반은 10배, 100배로 작고 강철부터 1만 배(허수아비 네 단계)다.
   // tex: sword.js가 칼날 무늬를 고르는 이름, glow: 스스로 빛나는 색
   const MATERIALS = [
     { name: '구리', color: '#d4714a', metal: 1, rough: 0.46, tex: 'patina' },
+    { name: '주석', color: '#b9bdb6', metal: 1, rough: 0.42, tex: 'forged' },
+    { name: '황동', color: '#e3bd52', metal: 1, rough: 0.3, tex: 'forged' },
     { name: '청동', color: '#c0924a', metal: 1, rough: 0.38, tex: 'forged' },
+    { name: '백동', color: '#d9cdbd', metal: 1, rough: 0.26, tex: 'plain' },
     { name: '무쇠', color: '#7d8288', metal: 1, rough: 0.5, tex: 'forged' },
     { name: '강철', color: '#cfd6dc', metal: 1, rough: 0.24, tex: 'damascus' },
     { name: '은', color: '#f1f3f5', metal: 1, rough: 0.16, tex: 'plain' },
@@ -33,13 +36,17 @@
     return { name: '공허 결정' + (ROMAN[k] ?? ' ' + (k + 1)), color: '#120c1f', metal: 0.5, rough: 0.12, tex: 'stars', glow: VOID_HUES[k % VOID_HUES.length], gi: 2 };
   }
 
-  // atk: 공격력 배율, charge: 기 모으는 시간(초), rec: 휘두르고 거두는 시간, zone: 완벽 구간 [시작, 끝]
+  // atk: 공격력 배율, time: 일반 공격 한 번에 걸리는 시간(초), hit: 그중 맞는 순간
+  // sp: 우클릭 특수 공격. x는 일반 공격의 몇 배인가, crit은 반드시 치명타. 쿨타임은 없고 앞뒤 동작이 길 뿐이다
+  // hits: 몇 번 때리는가. 때릴 때마다 데미지와 치명타를 따로 정한다. 기본 횟수보다 늘면 한 번마다 step초 길어진다
+  // free: 터지기 몇 초 전에 조작 제한이 풀리는가
+  // steady: 맞은 뒤의 후딜레이는 공격 속도가 올라도 줄지 않는다 (공중에서 계속 써도 떨어질 시간이 남게)
   const SHAPES = [
-    { id: 'long', name: '장검', atk: 1, charge: 0.8, rec: 0.52, crit: 0.05, critX: 3, zone: [0.72, 0.92], unlock: 1, note: '모자람 없는 기본기' },
-    { id: 'dagger', name: '단검', atk: 0.55, charge: 0.36, rec: 0.38, crit: 0.05, critX: 3, zone: [0.62, 0.95], unlock: 2, note: '빨라서 골드벌이에 좋다' },
-    { id: 'saber', name: '곡도', atk: 0.85, charge: 0.72, rec: 0.5, crit: 0.25, critX: 3, zone: [0.74, 0.92], unlock: 5, note: '치명타 확률 25%' },
-    { id: 'great', name: '대검', atk: 2.2, charge: 1.6, rec: 0.85, crit: 0.05, critX: 3, zone: [0.8, 0.92], unlock: 9, note: '느리지만 한 방이 무겁다' },
-    { id: 'rapier', name: '세검', atk: 0.6, charge: 0.66, rec: 0.46, crit: 0.07, critX: 12, zone: [0.76, 0.92], unlock: 13, note: '치명타 확률 7%, 치명타 데미지 1,200%' },
+    { id: 'long', name: '장검', atk: 1, time: 0.64, hit: 0.23, crit: 0.05, unlock: 1, note: '일반 공격만으로 고르게 세다' },
+    { id: 'dagger', name: '단검', atk: 0.4, time: 0.32, hit: 0.1, crit: 0.05, unlock: 2, note: '빨라서 골드벌이에 좋다', sp: { name: '역수 찌르기', x: 2.2, time: 0.7, hit: 0.28 } },
+    { id: 'saber', name: '곡도', atk: 0.7, time: 0.52, hit: 0.18, crit: 0.25, unlock: 5, note: '치명타 확률 25%', sp: { name: '연속 베기', x: 1, hits: 2, step: 0.12, steady: true, free: 0.23, time: 1.19, hit: 0.62 } },
+    { id: 'great', name: '대검', atk: 1.4, time: 1.4, hit: 0.64, crit: 0.05, unlock: 9, note: '느리지만 한 방이 무겁다', sp: { name: '내려찍기', x: 2.5, time: 2.4, hit: 1.15 } },
+    { id: 'rapier', name: '세검', atk: 0.6, time: 0.46, hit: 0.14, crit: 0.05, unlock: 13, note: '찌르기는 반드시 치명타', sp: { name: '찌르기', x: 1.3, time: 0.9, hit: 0.34, crit: true } },
   ];
   const SHAPE = Object.fromEntries(SHAPES.map((s) => [s.id, s]));
 
@@ -48,15 +55,15 @@
     { id: 'power', name: '기초 근력', desc: '모든 데미지 +15%' },
     { id: 'crit', name: '약점 읽기', desc: '치명타 확률 +5%', max: 14 },
     { id: 'critx', name: '정밀', desc: '치명타 데미지 +40%' },
-    { id: 'perfect', name: '기합', desc: '완벽 베기 데미지 +20%' },
-    { id: 'zone', name: '안정된 자세', desc: '완벽 구간 +10%', max: 5 },
+    { id: 'special', name: '기합', desc: '특수 공격 데미지 +20%' },
     { id: 'speed', name: '발도술', desc: '공격 속도 +5%', max: 5 },
     { id: 'smith', name: '작은 행운', desc: '강화 성공률 +1%', max: 5 },
     { id: 'quality', name: '베테랑', desc: '새로 제작하는 검의 품질 +10%' },
     { id: 'haggle', name: '절약가', desc: '강화 비용 -5%', max: 5 },
-    { id: 'gold', name: '측정 수당', desc: '버는 골드 +10%' },
+    { id: 'gold', name: '측정 수당', desc: '버는 골드 +50%' },
+    { id: 'xp', name: '속성 수련', desc: '얻는 경험치 +20%' },
     { id: 'first', name: '초살', desc: '새 허수아비를 처음 벨 때 데미지 +100%', max: 4 },
-    { id: 'grudge', name: '펜촉', desc: '열 번째 베기마다 데미지 +100%', max: 4 },
+    { id: 'grudge', name: '펜촉', desc: '10번째 공격마다 데미지 +100%', max: 4 },
   ];
   const PERK = Object.fromEntries(PERKS.map((p) => [p.id, p]));
 
@@ -68,6 +75,10 @@
   const GOAL = 67; // 체력 10^68 = 무량대수
   const LAST = 298; // 배정밀도 숫자가 버티는 끝
   const HITS = 5; // 제작 때 두드리는 횟수
+  // 제작 막대. 바늘은 성공(완벽, 좋음)할 때마다 22%씩 빨라진다. 1이면 1초에 막대를 한 번 지난다
+  const beatSpeed = (scores) => 0.78 * Math.pow(1.22, scores.filter((v) => v >= 0.4).length);
+  // 성공 칸의 폭: 처음 30%의 재료까지는 그대로고, 그 위로는 고르게 좁아져 마지막 재료에서 절반이 된다
+  const beatZone = (mat) => 1 - 0.5 * Math.min(1, Math.max(0, (mat / (MATERIALS.length - 1) - 0.3) / 0.7));
   const BASE = 10;
   // 현재 단계 → 다음 단계. 성공·파괴를 뺀 나머지가 실패다
   const ODDS = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15, 0.1, 0.05];
@@ -93,33 +104,45 @@
       dmg: Math.pow(1.15, n('power')),
       crit: 0.05 * n('crit'),
       critX: 0.4 * n('critx'),
-      perfect: 2 + 0.2 * n('perfect'),
-      zone: 1 + 0.1 * n('zone'),
+      special: 1 + 0.2 * n('special'),
       time: 1 / (1 + 0.05 * n('speed')),
       odds: 0.01 * n('smith'),
       quality: Math.pow(1.1, n('quality')),
       cost: Math.pow(0.95, n('haggle')),
-      gold: Math.pow(1.1, n('gold')),
+      gold: 1 + 0.5 * n('gold'),
+      xp: 1 + 0.2 * n('xp'),
       first: 1 + n('first'),
       grudge: 1 + n('grudge'),
     };
   }
 
-  const matBase = (t) => BASE * pow10(4 * t);
+  const STEPS = [1, 1, 2, 2, 3, 3], RAMP = STEPS.map((_, i) => STEPS.slice(0, i).reduce((a, b) => a + b, 0)), EARLY = STEPS.length; // 다음 재료가 10의 몇 제곱 배인가
+  const matBase = (t) => BASE * pow10(t < EARLY ? RAMP[t] : 12 + 4 * (t - EARLY));
   const CAP = 1e300; // 이 위로는 배정밀도가 넘친다
   const attack = (sw, m) => Math.min(CAP, matBase(sw.mat) * SHAPE[sw.shape].atk * sw.q * Math.pow(2, sw.lv) * m.dmg);
-  const critOf = (sw, m) => Math.min(0.75, SHAPE[sw.shape].crit + m.crit);
-  // 공격 속도: 완벽 구간이 시작되자마자 뗄 때 1초에 휘두르는 횟수
-  const speedOf = (sw, m) => { const s = SHAPE[sw.shape]; return 1 / ((s.charge * s.zone[0] + s.rec) * m.time); };
-  const critXOf = (sw, m) => SHAPE[sw.shape].critX + m.critX;
+  const critOf = (sw, m, special) => (special && SHAPE[sw.shape].sp?.crit ? 1 : Math.min(0.75, SHAPE[sw.shape].crit + m.crit));
+  const specialOf = (sw, m) => SHAPE[sw.shape].sp.x * m.special; // 특수 공격 한 타는 일반 공격의 몇 배인가
+  const BURST = 0.08; // 연속 베기의 타격이 이어지는 간격(초)
+  const hitsOf = (sw, m) => (SHAPE[sw.shape].sp?.hits || 1); // 특수 공격 한 번에 때리는 횟수. 늘리는 비급이 생기면 여기에 m을 더한다
+  // 특수 공격의 동작 시간: 횟수가 늘면 긋는 시간과 터지는 시간만큼 길어진다
+  function moveOf(sw, m) { const sp = SHAPE[sw.shape].sp, hits = hitsOf(sw, m), more = hits - (sp.hits || 1), step = sp.step || 0; return { ...sp, hits, hit: sp.hit + more * step, time: sp.time + more * (step + BURST) }; }
+  const CRIT_X = 3;
+  const critXOf = (m) => CRIT_X + m.critX;
+  const speedOf = (sw, m) => 1 / (SHAPE[sw.shape].time * m.time); // 1초에 일반 공격을 몇 번 하는가
 
-  // 값의 크기는 tests/balance.js의 자동 플레이로 맞췄다. 재료값이 수입보다 빨리 올라서
-  // 다음 재료로 넘어가기 좋은 강화 단계가 초반 +11에서 후반 +14로 올라간다 (완주 70~80분)
-  const climb = (t, g) => Math.pow(g, Math.min(t, 16)) * Math.pow(1.12, Math.max(0, t - 16));
+  // ── 골드 ──
+  // 버는 골드는 데미지와 상관없이 허수아비 단계로만 정해진다. 1단계 1골드에서 시작해 한 단계마다 1.5배
   const two = (x) => { const k = pow10(Math.max(0, Math.floor(Math.log10(x)) - 1)); return Math.round(x / k) * k; }; // 앞 두 자리만 남긴다
-  // 재료값: 구리는 언제나 공짜라 막히는 일이 없다
-  const matCost = (t) => (t === 0 ? 0 : two(12 * climb(t, 1.4)) * matBase(t));
-  const enhCost = (sw, m, safe) => Math.ceil(3 * climb(sw.mat, 1.05) * matBase(sw.mat) * Math.pow(2.2, sw.lv) * m.cost * (safe ? safeRate(sw.lv) : 1));
+  const hitGold = (stage) => two(Math.ceil(Math.pow(1.5, stage - 1) - 1e-9));
+  const KILL = 10; // 썰면 몇 번 때린 값을 더 받는가
+
+  // 값은 모두 '그 재료를 쓸 무렵의 허수아비를 몇 번 때려야 하는가'로 정한다. 숫자는 tests/balance.js의 자동 플레이로 맞췄다:
+  // 다음 재료로 넘어가기 좋은 강화는 구리·주석 +3, 황동·청동 +6, 백동·무쇠 +9, 강철부터 +10 안팎이고 완주는 40분대
+  const late = (t) => Math.min(1, Math.max(0, (t - 1) / 5)), far = (t) => Math.pow(1.08, Math.max(0, t - 6));
+  const matHits = (t) => (45 + 185 * late(t)) * far(t), enhHits = (t) => 2 * Math.pow(0.25, late(t)) * far(t);
+  const prime = (t) => Math.pow(1.5, t < EARLY ? RAMP[t] : 12 + 4 * (t - EARLY));
+  const matCost = (t) => (t === 0 ? 0 : two(matHits(t) * prime(t))); // 구리는 언제나 공짜라 막히는 일이 없다
+  const enhCost = (sw, m, safe) => Math.ceil(enhHits(sw.mat) * prime(sw.mat) * Math.pow(1.25, sw.lv) * m.cost * (safe ? safeRate(sw.lv) : 1));
   // 강화 한 번의 결과 확률: 성공, 파괴, 하락, 유지 (합은 1)
   function enhOdds(sw, m) {
     if (sw.lv >= MAX_LV) return { ok: 0, brk: 0, drop: 0, stay: 1 };
@@ -127,22 +150,14 @@
     return { ok, brk, drop: down ? rest : 0, stay: down ? 0 : rest };
   }
 
-  // 쓴 골드로 오르는 레벨: 2레벨 1,000, 3레벨 10만, 4레벨 1,000만…
-  const needOf = (lv) => (lv < 2 ? 0 : pow10(2 * lv - 1));
-  function levelOf(spent) { let l = 1; while (l < 150 && spent >= needOf(l + 1)) l++; return l; }
-  const owed = (s) => Math.max(0, levelOf(s.spent) - 1 - s.taken);
-
-  function zoneOf(shapeId, m) {
-    const [a, b] = SHAPE[shapeId].zone;
-    const mid = (a + b) / 2, half = Math.min(0.24, ((b - a) / 2) * m.zone);
-    return [Math.max(0.3, mid - half), Math.min(0.98, mid + half)];
-  }
-  // 얼마나 모았는지(0~1) → 배율과 판정
-  function chargeMult(c, zone, m) {
-    if (c >= zone[0] && c <= zone[1]) return { x: m.perfect, kind: 'perfect' };
-    if (c > zone[1]) return { x: 1, kind: 'late' };
-    return { x: 0.4 + 0.6 * (c / zone[0]), kind: 'early' };
-  }
+  // 경험치로 오르는 레벨. 한 번 때리면 1이고, 필요한 양은 8, 10, 12, 14로 시작해 2씩 늘다가 3레벨마다 늘어나는 폭이 1씩 커진다
+  // needOf(lv): 그 레벨까지 모두 합친 값
+  const NEED = [0, 0]; for (let lv = 2, n = 8; lv <= 300; lv++) { NEED[lv] = NEED[lv - 1] + n; n += 2 + Math.floor((lv - 2) / 3); }
+  const needOf = (lv) => NEED[Math.max(1, lv)];
+  function levelOf(xp) { let l = 1; while (l < 299 && xp >= needOf(l + 1)) l++; return l; }
+  const owed = (s) => Math.max(0, levelOf(s.xp) - 1 - s.taken);
+  // 경험치는 모두 여기로 들어온다. 다른 데서 얻게 하려면 이 함수를 부르면 된다
+  function gainXp(s, n) { s.xp = Math.min(CAP, s.xp + n * mods(s.perks).xp); }
 
   // 두드린 점수들(각 0~1) → 품질 배율
   function qualityOf(scores, m) {
@@ -159,35 +174,52 @@
   // ── 상태 ──────────────────────────────────────────────────
   function fresh() {
     return {
-      v: 2, gold: 0, spent: 0, stage: 1, hand: null, rack: Array(RACK).fill(null), nextId: 1, perks: {}, taken: 0, offer: null,
+      v: 7, gold: 0, spent: 0, xp: 0, stage: 1, hand: null, rack: Array(RACK).fill(null), nextId: 1, perks: {}, taken: 0, offer: null,
       first: true, grudge: 0, ended: false,
-      stats: { swings: 0, perfects: 0, enh: 0, fails: 0, breaks: 0, crafted: 0, time: 0, top: 0 },
+      stats: { swings: 0, specials: 0, enh: 0, fails: 0, breaks: 0, crafted: 0, time: 0, top: 0 },
       opts: { mute: false },
     };
   }
-  function cleanSword(w) {
+  // 2판까지는 주석, 황동, 백동이 없었다. 그때의 재료 번호를 지금 번호로 옮긴다
+  const oldMat = (t) => [0, 3, 5][t] ?? t + 3;
+  function cleanSword(w, old) {
     if (!w || !SHAPE[w.shape] || !(w.mat >= 0) || !(w.q > 0) || !(w.lv >= 0)) return null;
     const name = String(w.name || '').slice(0, 16).replace(/^참나무 /, w.mat ? '참나무 ' : '구리 '); // 첫 재료가 참나무이던 때의 이름
-    return { id: w.id | 0, name, grade: String(w.grade || ''), mat: w.mat | 0, shape: w.shape, q: +w.q, lv: Math.min(MAX_LV, w.lv | 0) };
+    return { id: w.id | 0, name, grade: String(w.grade || ''), mat: old ? oldMat(w.mat | 0) : w.mat | 0, shape: w.shape, q: +w.q, lv: Math.min(MAX_LV, w.lv | 0) };
   }
-  // 저장본을 믿지 않고 모양을 맞춘다. 첫 버전(검 목록 + 들고 있는 번호)도 읽는다
+  // 저장본을 믿지 않고 모양을 맞춘다. 1판(검 목록 + 들고 있는 번호)부터 6판까지도 읽는다
+  const spentFor = (lv) => (lv < 2 ? 0 : two(8 * (lv - 1) * Math.pow(1.5, lv - 2))); // 4판까지는 쓴 골드로 레벨이 올랐다
   function revive(raw) {
     const s = fresh();
-    if (!raw || (raw.v !== 1 && raw.v !== 2)) return s;
-    for (const k of ['gold', 'spent', 'stage', 'nextId', 'grudge', 'taken']) if (Number.isFinite(raw[k]) && raw[k] >= 0) s[k] = raw[k];
+    if (!raw || ![1, 2, 3, 4, 5, 6, 7].includes(raw.v)) return s;
+    const clean = (w) => cleanSword(w, raw.v < 3);
+    for (const k of ['gold', 'spent', 'xp', 'stage', 'nextId', 'grudge', 'taken']) if (Number.isFinite(raw[k]) && raw[k] >= 0) s[k] = raw[k];
     s.stage = Math.min(LAST, Math.max(1, Math.floor(s.stage)));
     s.first = !!raw.first; s.ended = !!raw.ended;
-    for (const p of PERKS) if (raw.perks?.[p.id] > 0) s.perks[p.id] = Math.min(p.max || 99, raw.perks[p.id] | 0);
+    const book = { special: raw.perks?.perfect, ...raw.perks }; // 기합은 3판까지 '완벽 베기 데미지'였다
+    for (const p of PERKS) if (book[p.id] > 0) s.perks[p.id] = Math.min(p.max || 99, book[p.id] | 0);
     if (raw.v === 1) {
-      const all = (Array.isArray(raw.swords) ? raw.swords : []).map(cleanSword).filter(Boolean), i = Math.max(0, all.findIndex((w) => w.id === raw.eq));
+      const all = (Array.isArray(raw.swords) ? raw.swords : []).map(clean).filter(Boolean), i = Math.max(0, all.findIndex((w) => w.id === raw.eq));
       s.hand = all.splice(i, 1)[0] || null;
       all.slice(0, RACK).forEach((w, k) => (s.rack[k] = w));
-      s.taken = PERKS.reduce((n, p) => n + (s.perks[p.id] || 0), 0);
-      s.spent = needOf(s.taken + 1); // 이미 익힌 비급만큼의 레벨에서 이어 간다
     } else {
-      s.hand = cleanSword(raw.hand);
-      for (let i = 0; i < RACK; i++) s.rack[i] = cleanSword(raw.rack?.[i]);
+      s.hand = clean(raw.hand);
+      for (let i = 0; i < RACK; i++) s.rack[i] = clean(raw.rack?.[i]);
       s.offer = Array.isArray(raw.offer) && raw.offer.length && raw.offer.every((id) => PERK[id]) ? raw.offer : null;
+    }
+    if (raw.v < 4) {
+      // 3판까지는 준 데미지가 곧 골드였다. 가진 골드는 '몇 번 때린 값인가'로, 쓴 골드는 그때의 레벨에 맞는 값으로 옮긴다
+      // 없어진 비급(안정된 자세)만큼은 다시 고를 수 있다
+      const was = Math.max(s.taken, PERKS.reduce((n, p) => n + (s.perks[p.id] || 0), 0));
+      s.gold = Math.ceil(Math.min(300, s.gold / hpOf(s.stage)) * hitGold(s.stage));
+      s.spent = spentFor(Math.max(was + 1, raw.v === 1 || !(s.spent >= 1000) ? 1 : Math.floor(Math.log10(s.spent)) - 1));
+      s.taken = PERKS.reduce((n, p) => n + (s.perks[p.id] || 0), 0);
+    }
+    if (raw.v < 5) { let lv = 1; while (lv < 299 && s.spent >= spentFor(lv + 1)) lv++; s.xp = needOf(lv); } // 레벨은 그대로 이어진다
+    if (raw.v === 5 || raw.v === 6) { // 5판과 6판은 필요한 경험치가 더 조금씩 늘었다. 레벨과 채운 만큼을 그대로 옮긴다
+      const was = raw.v === 5 ? (lv) => Math.round((8 * (Math.pow(1.035, lv - 1) - 1)) / 0.035) : (lv) => (lv - 1) * (lv + 6);
+      let lv = 1; while (lv < 299 && s.xp >= was(lv + 1)) lv++;
+      s.xp = needOf(lv) + Math.min(0.99, (s.xp - was(lv)) / (was(lv + 1) - was(lv))) * (needOf(lv + 1) - needOf(lv));
     }
     for (const k in s.stats) if (Number.isFinite(raw.stats?.[k])) s.stats[k] = raw.stats[k];
     s.opts.mute = !!raw.opts?.mute;
@@ -211,25 +243,27 @@
   }
   function swapRack(s, i) { [s.hand, s.rack[i]] = [s.rack[i], s.hand]; }
 
-  // 한 번 벤다. 최대 체력 이상이면 베이고, 아니면 허수아비는 전부 회복한다.
-  function strike(s, charge, rnd = Math.random) {
-    const sw = held(s), m = mods(s.perks), hp = hpOf(s.stage);
-    const ch = charge === 'auto' ? { x: 1, kind: 'auto' } : chargeMult(charge, zoneOf(sw.shape, m), m);
-    const crit = rnd() < critOf(sw, m);
-    let x = ch.x * (crit ? critXOf(sw, m) : 1) * (0.92 + 0.16 * rnd());
-    const tags = [];
-    if (s.first && m.first > 1) { x *= m.first; tags.push('초살'); }
-    s.grudge++;
-    if (m.grudge > 1 && s.grudge >= 10) { x *= m.grudge; tags.push('펜촉'); s.grudge = 0; }
-    const dmg = Math.min(CAP, Math.max(1, Math.floor(attack(sw, m) * x)));
-    const kill = dmg >= hp;
-    const gold = Math.ceil(dmg * m.gold) + (kill ? hp * 3 : 0);
-    s.first = false;
+  // 한 번 공격한다. 연속 베기는 여러 타를 따로 계산해 hits에 담는다. 합친 데미지가 최대 체력 이상이면 베이고, 아니면 허수아비는 전부 회복한다.
+  function strike(s, special, rnd = Math.random) {
+    const sw = held(s), m = mods(s.perks), hp = hpOf(s.stage), hits = [];
+    special = !!(special && SHAPE[sw.shape].sp);
+    for (let n = special ? hitsOf(sw, m) : 1; n > 0; n--) {
+      const crit = rnd() < critOf(sw, m, special), tags = [];
+      let x = (special ? specialOf(sw, m) : 1) * (crit ? critXOf(m) : 1) * (0.92 + 0.16 * rnd());
+      if (s.first && m.first > 1) { x *= m.first; tags.push('초살'); }
+      s.grudge++;
+      if (m.grudge > 1 && s.grudge >= 10) { x *= m.grudge; tags.push('펜촉'); s.grudge = 0; }
+      s.first = false;
+      hits.push({ dmg: Math.min(CAP, Math.max(1, Math.floor(attack(sw, m) * x))), crit, tags });
+    }
+    const dmg = Math.min(CAP, hits.reduce((a, h) => a + h.dmg, 0)), kill = dmg >= hp;
+    const each = Math.round(hitGold(s.stage) * m.gold), gold = Math.round(hitGold(s.stage) * m.gold * (hits.length + (kill ? KILL : 0))); // each: 한 타마다 버는 골드
     s.gold = Math.min(CAP, s.gold + gold);
-    s.stats.swings++;
+    gainXp(s, hits.length);
+    s.stats.swings += hits.length;
     s.stats.top = Math.max(s.stats.top, dmg);
-    if (ch.kind === 'perfect') s.stats.perfects++;
-    const out = { dmg, hp, kill, crit, kind: ch.kind, gold, tags, stage: s.stage, goal: false };
+    if (special) s.stats.specials++;
+    const out = { dmg, hp, kill, hits, crit: hits.some((h) => h.crit), special, gold, each, stage: s.stage, goal: false };
     if (kill) {
       if (s.stage === GOAL && !s.ended) { s.ended = true; out.goal = true; }
       s.stage = Math.min(LAST, s.stage + 1);
@@ -313,9 +347,9 @@
   const ro = (n) => n + ([0, 3, 6].includes(n % 10) ? '으로' : '로');
 
   const api = {
-    MATERIALS, SHAPES, SHAPE, PERKS, PERK, UNITS, MAX_LV, RACK, GOAL, LAST, HITS, DROP_FROM, safeRate, ODDS, BREAKS,
-    material, hpOf, dummyTier, dummyRank, dummyName, mods, attack, critOf, critXOf, speedOf, matCost, enhCost, enhOdds, zoneOf, chargeMult,
-    qualityOf, gradeOf, needOf, levelOf, owed, fresh, revive, held, swords, hasRoom, spend, craft, swapRack, strike, nextOffer, takePerk, enhance, meltValue, melt, parts, fmt, fmtLong, ro,
+    MATERIALS, SHAPES, SHAPE, PERKS, PERK, UNITS, MAX_LV, RACK, GOAL, LAST, CAP, HITS, beatSpeed, beatZone, DROP_FROM, safeRate, ODDS, BREAKS,
+    material, hpOf, dummyTier, dummyRank, dummyName, mods, attack, critOf, critXOf, specialOf, hitsOf, moveOf, BURST, speedOf, hitGold, KILL, matCost, enhCost, enhOdds,
+    qualityOf, gradeOf, needOf, levelOf, owed, gainXp, fresh, revive, held, swords, hasRoom, spend, craft, swapRack, strike, nextOffer, takePerk, enhance, meltValue, melt, parts, fmt, fmtLong, ro,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Logic = api;

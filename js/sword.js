@@ -89,8 +89,8 @@ window.Sword = (function () {
   }
 
   // 손잡이 천과 쇠장식은 재료를 따라간다
-  const WRAP = ['#7b5230', '#5b2e22', '#3a2a24', '#1f4f5a', '#26345e', '#8c1f2b', '#7a1620', '#e9e2cf', '#58306b', '#dfeef2', '#2a1712', '#7d2d1b', '#1d2f6b', '#2b1d3c', '#31406e', '#a3341c', '#d9dcf0'];
-  const TRIM = ['#a86a48', '#8f6a35', '#4b5157', '#c8973f', '#d2a24a', '#a9adb4', '#fff0c0', '#d2a24a', '#f0d9ea', '#dff6ff', '#58453d', '#4b3a2e', '#dfe7ff', '#9b86b8', '#f3f5ff', '#fff3c8', '#aebcff'];
+  const WRAP = ['#7b5230', '#4a5a44', '#6b2f2a', '#5b2e22', '#2f3f4c', '#3a2a24', '#1f4f5a', '#26345e', '#8c1f2b', '#7a1620', '#e9e2cf', '#58306b', '#dfeef2', '#2a1712', '#7d2d1b', '#1d2f6b', '#2b1d3c', '#31406e', '#a3341c', '#d9dcf0'];
+  const TRIM = ['#a86a48', '#8d918b', '#b98a35', '#8f6a35', '#a89c8c', '#4b5157', '#c8973f', '#d2a24a', '#a9adb4', '#fff0c0', '#d2a24a', '#f0d9ea', '#dff6ff', '#58453d', '#4b3a2e', '#dfe7ff', '#9b86b8', '#f3f5ff', '#fff3c8', '#aebcff'];
   const pick = (a, i) => a[Math.min(i, a.length - 1)];
 
   function hilt(id, mat) {

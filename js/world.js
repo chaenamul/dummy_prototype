@@ -115,20 +115,54 @@ window.World = (function () {
     return t;
   }
 
-  // 대장간 자리와, 그 안의 물건 자리(대장간 안쪽 좌표 x, z). 부딪히는 범위도 여기서 함께 정한다
-  const SMITHY = new T.Vector3(-4.3, 0, -4.4), HUT = 1.05;
-  const ANVIL = [-0.42, 0.3], FURNACE = [1.0, -1.35], BUCKET = [-0.2, -1.72];
-  const hx = (x) => SMITHY.x + x * HUT, hz = (z) => SMITHY.z + z * HUT;
-  const JARS = [[-1.55, -5.9, 0.5], [-0.85, -6.3, 0.62], [-0.2, -5.95, 0.42]], TREE = [4.7, -4.6];
+  // ── 계기판: 한 방이 최대 체력의 몇 분의 일인가. 큰 눈금 한 칸이 10배다 ──
+  const GA = [-2.2, 1.35], TENS = 2, REST = -2.45; // 바늘 각도: 1/100(10배씩 TENS칸) → 최대 체력, 쉴 때
+  const gaugeAngle = (ratio) => { if (!(ratio > 0)) return REST; const k = 1 + Math.log10(ratio) / TENS; return Math.max(-2.3, Math.min(2.3, GA[0] + (GA[1] - GA[0]) * k)); };
+  function dialTexture() {
+    const c = document.createElement('canvas'); c.width = c.height = 512;
+    const x = c.getContext('2d'), up = (a) => a - Math.PI / 2, font = (px) => { x.font = `500 ${px}px "SB Aggro", sans-serif`; };
+    x.translate(256, 256);
+    x.fillStyle = '#fbfbf5'; x.beginPath(); x.arc(0, 0, 250, 0, 7); x.fill();
+    x.lineWidth = 46; x.strokeStyle = '#e5482d'; x.beginPath(); x.arc(0, 0, 205, up(GA[1]), up(2.4)); x.stroke(); // 여기부터는 썰린다
+    x.strokeStyle = '#172322';
+    for (let i = 0; i <= 9 * TENS; i++) {
+      const k = Math.floor(i / 9) + Math.log10(1 + (i % 9)), a = up(GA[0] + ((GA[1] - GA[0]) * k) / TENS), big = i % 9 === 0, r = big ? 178 : 205;
+      x.lineWidth = big ? 9 : 3; x.beginPath(); x.moveTo(Math.cos(a) * 230, Math.sin(a) * 230); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); x.stroke();
+    }
+    x.fillStyle = '#172322'; x.textBaseline = 'middle'; font(46); x.textAlign = 'center';
+    [['1/100', -84, 70], ['1/10', -52, -116]].forEach(([t, px, py]) => x.fillText(t, px, py));
+    x.fillStyle = '#e5482d'; font(54); x.fillText('썰림', 100, 62);
+    x.fillStyle = '#172322'; font(32); x.fillText('최대 체력 대비', 0, 178);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
+    return t;
+  }
+
+  // ── 배치 ──
+  // 마당 가운데(CENTER)에서 시작한다. 허수아비는 원점에서 +Z(가운데)를, 대장간도 왼쪽에서 가운데를 바라본다
+  const CENTER = [0, 3.55], YARD = { x: -1, z: 1.2, r: 7.6 };
+  const TURN = (80 * Math.PI) / 180, HUT = 1.05, HALF = 3.2, BACK = -2.1, FRONT = 1.6, FAR = 3.5; // 대장간: 도는 각도, 크기, 안쪽 좌표의 폭 절반과 뒤·앞, 가운데에서 앞줄까지의 거리
+  const SMITHY = new T.Vector3(CENTER[0] - Math.sin(TURN) * (FAR + FRONT * HUT), 0, CENTER[1] - Math.cos(TURN) * (FAR + FRONT * HUT));
+  const cosT = Math.cos(TURN), sinT = Math.sin(TURN), inHut = (x, z) => [SMITHY.x + (x * cosT + z * sinT) * HUT, SMITHY.z + (z * cosT - x * sinT) * HUT]; // 대장간 안쪽 좌표 → 마당 좌표
+  // 대장간 안쪽 좌표(가운데에서 봤을 때 오른쪽이 +x, 앞이 +z). 물건은 모두 벽에 붙인다: 왼쪽 벽 바깥쪽에 거치대, 왼쪽 구석에 용광로, 뒷벽에 모루와 물통.
+  // 가운데와 오른쪽 칸(x 1.0~3.1)은 나중에 놓을 것을 위해 비워 둔다
+  const WALL = -HALF + 0.06, ANVIL = [-0.6, -1.62], FURNACE = [-2.3, -1.28], BUCKET = [0.22, -1.76], RACK = [WALL + 0.145, 0.7], POSTS = [[-HALF, BACK], [0.9, BACK], [HALF, BACK], [-HALF, FRONT], [0.9, FRONT], [HALF, FRONT]];
+  const JARS = [[-3.5, -3.7, 0.5], [-2.8, -4.3, 0.62], [-2.05, -3.95, 0.42]], TREE = [4.4, -3.6], GAUGE = [1.98, -0.75];
   const SOLID = {
-    yard: { x: -1, z: -1.2, r: 7.1 },
-    roof: [hx(-2), hx(2), hz(-2.2), hz(1.1)],
+    yard: YARD,
+    hut: { x: SMITHY.x, z: SMITHY.z, cos: cosT, sin: sinT }, // roof와 boxes는 이 자리와 방향을 기준으로 한 [x0, x1, z0, z1]
+    roof: [-HALF - 0.3, HALF + 0.3, BACK - 0.4, FRONT + 0.4].map((v) => v * HUT),
+    boxes: [[-HALF, HALF, BACK - 0.11, BACK + 0.01], [-HALF - 0.06, WALL + 0.21, BACK, FRONT]].map((b) => b.map((v) => v * HUT)), // 뒷벽, 거치대가 걸린 왼쪽 벽
     circles: [
-      [0, 0, 0.4], [hx(ANVIL[0]), hz(ANVIL[1]), 0.38], [hx(ANVIL[0] - 0.5), hz(ANVIL[1]), 0.12], [hx(FURNACE[0]), hz(FURNACE[1]), 0.82], [hx(BUCKET[0]), hz(BUCKET[1]), 0.32],
-      ...JARS.map(([x, z, s]) => [x, z, s * 0.85]), [...TREE, 0.3],
-      ...[-1.9, 1.9].flatMap((x) => [-2.1, 1.0].map((z) => [hx(x), hz(z), 0.11])),
+      [0, 0, 0.4], [...inHut(...ANVIL), 0.38], [...inHut(ANVIL[0] - 0.5, ANVIL[1]), 0.12], [...inHut(...FURNACE), 0.82], [...inHut(...BUCKET), 0.32], ...POSTS.map((q) => [...inHut(...q), 0.11]),
+      ...JARS.map(([x, z, s]) => [x, z, s * 0.85]), [...TREE, 0.3], [...GAUGE, 0.32],
     ],
-    boxes: [[hx(-1.9), hx(1.9), hz(-2.21), hz(-2.09)], [hx(-2.01), hx(-1.68), hz(-2.1), hz(0.8)]], // 뒷벽, 거치대가 걸린 왼쪽 벽
+  };
+  // 조준할 수 있는 것: 대장간 안쪽 좌표의 상자 [x0, y0, z0, x1, y1, z1]
+  const RACK_Y = [1.95, 1.65, 1.35, 1.05, 0.75];
+  const REACHABLE = {
+    anvil: [ANVIL[0] - 0.64, 0, ANVIL[1] - 0.36, ANVIL[0] + 0.45, 1.14, ANVIL[1] + 0.36],
+    furnace: [FURNACE[0] - 0.57, 0, FURNACE[1] + 0.3, FURNACE[0] + 0.57, 1.43, FURNACE[1] + 0.78],
+    rack: [RACK[0] - 0.19, RACK_Y[4] - 0.14, RACK[1] - 0.9, RACK[0] + 0.1, RACK_Y[0] + 0.24, RACK[1] + 0.9],
   };
 
   // 모루: 옆모습을 밀어 만든 몸통에 뿔과 윗판을 붙인다. 윗면 높이가 0.86, 가운데가 x=0
@@ -189,17 +223,17 @@ window.World = (function () {
 
     const hemi = new T.HemisphereLight('#ffffff', '#b98d52', now.hemi); scene.add(hemi);
     const sun = new T.DirectionalLight(now.sun, now.si);
-    sun.position.set(5, 8.5, 5.5); sun.target.position.set(-1, 0, -2);
+    sun.position.set(4.5, 8.5, 8.5); sun.target.position.set(-1.5, 0, 1);
     sun.castShadow = true; sun.shadow.mapSize.setScalar(small ? 1024 : 2048);
-    Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 26 });
+    Object.assign(sun.shadow.camera, { left: -9.5, right: 9.5, top: 9.5, bottom: -9.5, near: 1, far: 28 });
     sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03;
     scene.add(sun, sun.target);
 
     // ── 땅과 논 ──
     const field = new T.Mesh(new T.CircleGeometry(170, 48), new T.MeshLambertMaterial({ color: now.field }));
     field.rotation.x = -Math.PI / 2; field.position.y = -0.03; field.receiveShadow = true; scene.add(field);
-    const yard = new T.Mesh(new T.CircleGeometry(8.6, 56), new T.MeshLambertMaterial({ map: dirtTexture(), transparent: true }));
-    yard.rotation.x = -Math.PI / 2; yard.position.set(-1, 0, -1.2); yard.receiveShadow = true; scene.add(yard);
+    const yard = new T.Mesh(new T.CircleGeometry(YARD.r + 1.5, 56), new T.MeshLambertMaterial({ map: dirtTexture(), transparent: true }));
+    yard.rotation.x = -Math.PI / 2; yard.position.set(YARD.x, 0, YARD.z); yard.receiveShadow = true; scene.add(yard);
 
     // 벼: 잎 셋에 고개 숙인 이삭 하나
     const blade = (ry, lean, h, w) => {
@@ -223,9 +257,9 @@ window.World = (function () {
     for (let i = 0; i < nRice; i++) {
       let x, z;
       do {
-        const a = R() * Math.PI * 2, r = 7.6 + Math.pow(R(), 1.6) * 30;
-        x = -1 + Math.cos(a) * r; z = -1.2 + Math.sin(a) * r;
-      } while ((Math.abs(x - 0.35 * z - 3.5) < 0.9 && z < -6) || (Math.abs(x + 4.3) < 2.8 && Math.abs(z + 5) < 2.8)); // 논 사이로 난 길
+        const a = R() * Math.PI * 2, r = YARD.r + 0.5 + Math.pow(R(), 1.6) * 30;
+        x = YARD.x + Math.cos(a) * r; z = YARD.z + Math.sin(a) * r;
+      } while ((Math.abs(x - 0.35 * z - 3.5) < 0.9 && z < -6) || Math.hypot(x - SMITHY.x, z - SMITHY.z) < 4.5); // 논 사이로 난 길과 대장간 자리
       const s = between(0.85, 1.5);
       rice.setMatrixAt(i, M(x, -0.03, z, 0, R() * 6.28, 0, s, s * between(0.9, 1.25), s));
     }
@@ -248,29 +282,44 @@ window.World = (function () {
     // ── 대장간과 마당 ──
     const std = (o) => new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, ...o });
     const solid = (items, mat) => { const m = new T.Mesh(merge(items), mat || std()); m.castShadow = m.receiveShadow = true; return m; };
-    const hut = new T.Group(); hut.position.copy(SMITHY); hut.position.y = 0; hut.scale.setScalar(HUT);
-    const wood = '#7a4e2b', parts = [];
-    for (const x of [-1.9, 1.9]) for (const z of [-2.1, 1.0]) parts.push({ geo: cyl(0.09, 0.11, 2.5, 7), color: wood, m: M(x, 1.25, z) });
-    parts.push({ geo: box(4.2, 0.14, 0.14), color: wood, m: M(0, 2.45, 1.0) }, { geo: box(4.2, 0.14, 0.14), color: wood, m: M(0, 2.45, -2.1) });
-    parts.push({ geo: box(3.8, 2.3, 0.12), color: '#c99a62', m: M(0, 1.15, -2.15) }, { geo: box(0.12, 2.3, 2.9), color: '#bd8d57', m: M(-1.95, 1.15, -0.65) });
-    const roof = new T.SphereGeometry(1, 18, 7, 0, Math.PI * 2, 0, Math.PI / 2);
-    parts.push({ geo: roof, color: '#d8a944', m: M(0, 2.4, -0.55, 0, 0, 0, 2.75, 1.25, 2.35), shade: () => between(0.82, 1.08) });
-    parts.push({ geo: cyl(1, 1, 0.16, 18), color: '#a87c2e', m: M(0, 2.38, -0.55, 0, 0, 0, 2.72, 1, 2.32) });
-    // 천장과 서까래
-    parts.push({ geo: cyl(1, 1, 0.02, 18), color: '#6a4d2c', m: M(0, 2.285, -0.55, 0, 0, 0, 2.6, 1, 2.2) });
-    for (let i = -3; i <= 3; i++) parts.push({ geo: box(0.09, 0.09, 4.3 * Math.sqrt(1 - (i * i) / 14)), color: '#3f2914', m: M(i * 0.68, 2.245, -0.55) });
-    for (let i = -5; i <= 5; i++) parts.push({ geo: new T.ConeGeometry(0.16, 0.42, 5), color: '#efc765', m: M(i * 0.2, 3.62 - i * i * 0.007, -0.55, 0, i, i * 0.09) });
+    const hut = new T.Group(); hut.position.copy(SMITHY); hut.rotation.y = TURN; hut.scale.setScalar(HUT);
+    const wood = '#6f4627', parts = [], plank = (w, h, d, color, m, lo = 0.84, hi = 1.12) => { const k = between(lo, hi); parts.push({ geo: box(w, h, d), color, m, shade: () => k }); };
+    // 마루와 널벽: 널 하나하나의 색이 조금씩 다르다
+    for (let i = 0; i < 12; i++) plank(2 * HALF + 0.1, 0.03, 0.3, '#86603a', M(0, 0.012, BACK + 0.13 + i * 0.312));
+    for (let i = 0; i < 24; i++) plank(0.262, 2.42, 0.07, '#a87443', M(-HALF + 0.135 + i * 0.2683, 1.21, BACK - 0.04));
+    for (let i = 0; i < 14; i++) plank(0.07, 2.42, 0.258, '#9c6a3c', M(-HALF, 1.21, BACK + 0.13 + i * 0.264));
+    parts.push({ geo: box(2 * HALF, 2.42, 0.02), color: '#6b4526', m: M(0, 1.21, BACK - 0.08) }, { geo: box(0.02, 2.42, FRONT - BACK), color: '#6b4526', m: M(-HALF - 0.04, 1.21, (BACK + FRONT) / 2) }); // 널 틈으로 밖이 비치지 않게
+    // 기둥과 들보
+    const EAVE = 2.45, MID = (BACK + FRONT) / 2, SPAN = (FRONT - BACK) / 2, RISE = 1.2, PITCH = Math.atan2(RISE, SPAN), beam = (w, h, d, x, y, z, rx = 0) => parts.push({ geo: box(w, h, d), color: wood, m: M(x, y, z, rx) });
+    for (const [x, z] of POSTS) { beam(0.17, EAVE, 0.17, x, EAVE / 2, z); parts.push({ geo: box(0.3, 0.14, 0.3), color: '#8c847b', m: M(x, 0.05, z) }); }
+    for (const z of [BACK, FRONT]) beam(2 * HALF + 0.5, 0.17, 0.15, 0, EAVE, z);
+    for (const x of [-HALF, 0.9, HALF]) { beam(0.15, 0.16, 2 * SPAN + 0.3, x, EAVE + 0.02, MID); beam(0.13, RISE, 0.13, x, EAVE + RISE / 2, MID); }
+    beam(2 * HALF + 0.9, 0.16, 0.14, 0, EAVE + RISE, MID);
+    // 양옆 세모벽
+    for (const x of [-HALF, HALF]) for (let i = 0; i < 14; i++) { const z = BACK + 0.13 + i * 0.264, h = RISE * Math.min(1, 1 - (Math.abs(z - MID) - 0.132) / SPAN); if (h > 0.06) plank(0.05, h, 0.264, '#9c6a3c', M(x, EAVE + h / 2, z)); }
+    // 지붕: 서까래 위에 널을 깔고 그 위에 너와를 겹쳐 얹는다
+    const slope = Math.hypot(SPAN, RISE) + 0.55, ROWS = 7;
+    for (const side of [-1, 1]) {
+      const down = (d, up) => [EAVE + RISE + 0.08 - Math.sin(PITCH) * d + Math.cos(PITCH) * up, MID + side * (Math.cos(PITCH) * d + Math.sin(PITCH) * up)], tilt = side * PITCH; // 마루에서 비탈을 따라 d만큼 내려온 곳
+      for (let i = 0; i <= 8; i++) { const [y, z] = down(slope / 2, 0); beam(0.09, 0.1, slope, -HALF + (i * 2 * HALF) / 8, y, z, tilt); }
+      for (let i = 0; i < 9; i++) { const [y, z] = down(((i + 0.5) * slope) / 9, 0.065); plank(2 * HALF + 0.9, 0.03, slope / 9 - 0.012, '#b28d62', M(0, y, z, tilt)); }
+      for (let r = 0; r < ROWS; r++) for (let x = -HALF - 0.5, w; x < HALF + 0.44; x += w) {
+        w = Math.min(between(0.3, 0.52), HALF + 0.5 - x); const [y, z] = down(((r + 0.5) * slope) / ROWS + 0.03, 0.115 + between(0, 0.014));
+        plank(w - 0.018, 0.05, slope / ROWS + 0.13, '#7a4f2e', M(x + w / 2, y, z, tilt - side * 0.045 + between(-0.012, 0.012)), 0.78, 1.18);
+      }
+    }
+    beam(2 * HALF + 1.04, 0.1, 0.3, 0, EAVE + RISE + 0.25, MID);
     // 용광로
     const [fx, fz] = FURNACE;
     parts.push({ geo: cyl(0.62, 0.78, 1.15, 9), color: '#6d6660', m: M(fx, 0.57, fz), shade: () => between(0.7, 1.15) });
     parts.push({ geo: cyl(0.3, 0.6, 0.5, 9), color: '#5a534d', m: M(fx, 1.38, fz), shade: () => between(0.8, 1.1) });
-    parts.push({ geo: cyl(0.2, 0.24, 2.6, 8), color: '#5a534d', m: M(fx, 2.7, fz) });
+    parts.push({ geo: cyl(0.2, 0.24, 3.5, 8), color: '#5a534d', m: M(fx, 3.12, fz) });
     for (let i = 0; i < 9; i++) { const a = -0.2 + (i / 8) * 3.54; parts.push({ geo: box(0.2, 0.16, 0.16), color: '#8c847b', m: M(fx + Math.cos(a) * 0.36, 0.62 + Math.sin(a) * 0.32, fz + 0.72, 0, 0, a) }); }
     // 모루와 그루터기, 물통
     parts.push({ geo: cyl(0.3, 0.36, 0.52, 11), color: '#6b4526', m: M(ANVIL[0], 0.26, ANVIL[1]) }, ...anvil(...ANVIL));
     parts.push({ geo: cyl(0.3, 0.25, 0.5, 12), color: '#8a5a30', m: M(BUCKET[0], 0.25, BUCKET[1]) }, { geo: cyl(0.265, 0.265, 0.02, 12), color: '#2d6f82', m: M(BUCKET[0], 0.47, BUCKET[1]) });
     // 벽에 걸린 연장
-    for (let i = 0; i < 4; i++) parts.push({ geo: box(0.05, 0.62, 0.05), color: wood, m: M(-1.4 + i * 0.27, 1.5, -2.03) }, { geo: box(0.19, 0.11, 0.09), color: '#3f474d', m: M(-1.4 + i * 0.27, 1.8, -2.0) });
+    for (let i = 0; i < 4; i++) parts.push({ geo: box(0.05, 0.62, 0.05), color: wood, m: M(0.02 + i * 0.23, 1.5, BACK + 0.07) }, { geo: box(0.19, 0.11, 0.09), color: '#3f474d', m: M(0.02 + i * 0.23, 1.8, BACK + 0.1) });
     hut.add(solid(parts));
     const fc = document.createElement('canvas'); fc.width = fc.height = 128;
     { const x = fc.getContext('2d'), g = x.createRadialGradient(64, 84, 4, 64, 70, 64); g.addColorStop(0, '#fff3b0'); g.addColorStop(0.35, '#ffb02e'); g.addColorStop(0.7, '#ef4a12'); g.addColorStop(1, '#5c1408'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); }
@@ -278,22 +327,22 @@ window.World = (function () {
     const fire = new T.Mesh(new T.CircleGeometry(0.33, 24), new T.MeshBasicMaterial({ map: ft, toneMapped: false }));
     fire.position.set(fx, 0.68, fz + 0.75); hut.add(fire);
     const glow = new T.PointLight('#ff7a2e', 1.6, 4, 1.7); glow.position.set(fx, 0.95, fz + 1.1); hut.add(glow);
-    scene.add(hut);
+    scene.add(hut); hut.updateMatrixWorld(true);
 
     // ── 왼쪽 벽의 검 거치대: 다섯 칸 ──
-    const rackZ = -0.65, rackY = [1.95, 1.65, 1.35, 1.05, 0.75], pegs = [];
+    const [rackX, rackZ] = RACK, pegs = [];
     for (const z of [rackZ - 0.4, rackZ + 0.4]) {
-      pegs.push({ geo: box(0.07, 1.5, 0.09), color: '#5b3820', m: M(-1.855, 1.33, z) });
-      for (const y of rackY) pegs.push({ geo: cyl(0.016, 0.02, 0.17, 7), color: '#d9a441', m: M(-1.75, y - 0.012, z, 0, 0, -Math.PI / 2 + 0.2) });
+      pegs.push({ geo: box(0.07, 1.5, 0.09), color: '#5b3820', m: M(rackX - 0.11, 1.33, z) });
+      for (const y of RACK_Y) pegs.push({ geo: cyl(0.016, 0.02, 0.17, 7), color: '#d9a441', m: M(rackX - 0.005, y - 0.012, z, 0, 0, -Math.PI / 2 + 0.2) });
     }
     hut.add(solid(pegs));
     const plankGeo = box(0.03, 0.2, 1.5);
-    const slots = rackY.map((y) => {
-      const plank = new T.Mesh(plankGeo, new T.MeshStandardMaterial({ color: '#94663a', roughness: 0.9, emissive: '#ffb648', emissiveIntensity: 0 }));
-      plank.position.set(-1.875, y + 0.03, rackZ); plank.receiveShadow = true;
-      const g = new T.Group(); g.position.set(-1.745, y, rackZ);
-      hut.add(plank, g);
-      return { g, plank };
+    const slots = RACK_Y.map((y) => {
+      const board = new T.Mesh(plankGeo, new T.MeshStandardMaterial({ color: '#94663a', roughness: 0.9, emissive: '#ffb648', emissiveIntensity: 0 }));
+      board.position.set(rackX - 0.13, y + 0.03, rackZ); board.receiveShadow = true;
+      const g = new T.Group(); g.position.set(rackX, y, rackZ);
+      hut.add(board, g);
+      return { g, plank: board };
     });
 
     const yardParts = [];
@@ -316,17 +365,39 @@ window.World = (function () {
       for (let j = 0; j < 5; j++) leaf.push({ geo: new T.SphereGeometry(0.085, 8, 6), color: '#ff5a1c', m: M(tip.x + between(-0.75, 0.75), tip.y + between(-0.65, 0), tip.z + between(-0.3, 0.8), 0, 0, 0, 1, 0.85, 1) });
     }
     yardParts.push(...leaf);
-    for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2 + between(-0.05, 0.05); yardParts.push({ geo: rock(between(0.16, 0.34)), color: '#9a9488', m: M(-1 + Math.cos(a) * 7.5, 0.05, -1.2 + Math.sin(a) * 7.5, R(), R(), R()), shade: () => between(0.75, 1.1) }); }
+    for (let i = 0; i < 28; i++) { const a = (i / 28) * Math.PI * 2 + between(-0.05, 0.05), x = YARD.x + Math.cos(a) * (YARD.r + 0.4), z = YARD.z + Math.sin(a) * (YARD.r + 0.4); if (Math.hypot(x - SMITHY.x, z - SMITHY.z) > 4.3) yardParts.push({ geo: rock(between(0.16, 0.34)), color: '#9a9488', m: M(x, 0.05, z, R(), R(), R()), shade: () => between(0.75, 1.1) }); }
     scene.add(solid(yardParts));
 
+    // ── 계기판: 허수아비 뒤에 서서 줄로 이어져 있다 ──
+    const gauge = new T.Group(); gauge.position.set(GAUGE[0], 0, GAUGE[1]); gauge.rotation.y = -0.4;
+    gauge.add(solid([
+      { geo: box(0.12, 1.75, 0.12), color: '#6b4428', m: M(0, 0.87, 0) }, { geo: box(0.7, 0.1, 0.5), color: '#5a3820', m: M(0, 0.05, 0) },
+      { geo: cyl(0.5, 0.5, 0.14, 30), color: '#0f5553', m: M(0, 1.98, 0, Math.PI / 2) }, { geo: new T.TorusGeometry(0.5, 0.035, 8, 34), color: '#d9a441', m: M(0, 1.98, 0.07) },
+      { geo: new T.SphereGeometry(0.06, 8, 6), color: '#d9a441', m: M(0, 2.53, 0) },
+    ], std({ flatShading: false, roughness: 0.5 })));
+    const dial = new T.Mesh(new T.CircleGeometry(0.475, 40), new T.MeshStandardMaterial({ map: dialTexture(), roughness: 0.6, envMapIntensity: 0.4 })); dial.position.set(0, 1.98, 0.075);
+    const needle = new T.Group(); needle.position.set(0, 1.98, 0.095); needle.rotation.z = -REST;
+    needle.add(solid([{ geo: new T.ConeGeometry(0.022, 0.4, 4), color: '#172322', m: M(0, 0.17, 0, 0, 0, 0, 1, 1, 0.3) }, { geo: cyl(0.045, 0.045, 0.02, 14), color: '#e5482d', m: M(0, 0, 0.01, Math.PI / 2) }]));
+    gauge.add(dial, needle); scene.add(gauge);
+    const rope = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[0, 0.95, -0.1], [0.75, 0.5, -0.4], [1.5, 0.75, -0.62], [1.94, 1.55, -0.72]].map((v) => new T.Vector3(...v))), 20, 0.014, 5), new T.MeshLambertMaterial({ color: '#8b6a3c' }));
+    rope.castShadow = true; scene.add(rope);
+    // 바늘: 지금 각도, 떠난 곳, 갈 곳, 흐른 비율, 걸리는 시간, 머무는 시간, 떨림(크기, 흐른 시간), 넘지 못하는 각도
+    const nd = { a: REST, from: REST, to: REST, t: 1, dur: 1, hold: 0, ring: 0, rt: 9, cap: 9 };
+    // 멀리 움직일수록 크게 떨되 least~most 사이
+    function needleTo(to, dur, least, most, cap = 9) {
+      const far = to - nd.a;
+      Object.assign(nd, { from: nd.a, to, t: 0, dur, ring: Math.sign(far) * Math.min(most, Math.max(least, Math.abs(far) * 0.25)), rt: 0, cap });
+    }
+    document.fonts?.load('40px "SB Aggro"', '썰림최대체력대비1/0').then(() => { dial.material.map.dispose(); dial.material.map = dialTexture(); }).catch(() => {});
+
     // ── 화면 맞춤: 패널이 가린 만큼 시점을 밀어 준다 ──
-    const view = { w: 1, h: 1, left: 0, right: 0, bottom: 0, top: 0, kick: 0, fov: 46 };
+    const view = { w: 1, h: 1, left: 0, right: 0, bottom: 0, top: 0, fov: 46 };
     const rig = new T.Group(); camera.add(rig); // 손과 칼빛: 화각이 넓어져도 화면에서 같은 크기로 보인다
     function fit() {
       const { w, h } = view, fw = Math.max(1, w - view.left - view.right), fh = Math.max(1, h - view.bottom - view.top);
       const need = 0.4 / (fw / fh), tan = (d) => Math.tan((d * Math.PI) / 360), t = Math.max(tan(view.fov), need), r = t / Math.max(tan(46), need);
       rig.scale.set(r, r, 1);
-      camera.fov = (Math.atan((t * h) / fh) * 360) / Math.PI * (1 + view.kick);
+      camera.fov = (Math.atan((t * h) / fh) * 360) / Math.PI;
       camera.aspect = w / h;
       camera.setViewOffset(w, h, (view.right - view.left) / 2, (view.bottom - view.top) / 2, w, h);
     }
@@ -361,20 +432,27 @@ window.World = (function () {
       for (const c of clouds) { c.position.x += dt * 0.9; if (c.position.x > 170) c.position.x = -170; }
       const f = 1 + 0.18 * Math.sin(time * 13) + 0.12 * Math.sin(time * 29);
       flame *= Math.exp(-dt * 1.8); glow.intensity = 1.6 * f + flame * 7; fire.scale.setScalar(0.96 + 0.05 * f + flame * 0.12);
+      if (nd.t < 1) { nd.t = Math.min(1, nd.t + dt / nd.dur); nd.a = nd.from + (nd.to - nd.from) * nd.t * nd.t * (3 - 2 * nd.t); } else {
+        nd.rt += dt; nd.a = Math.min(nd.cap, nd.to + nd.ring * Math.sin(nd.rt * 50) * Math.exp(-nd.rt * 7.5)); // 다 와서 그 값을 가운데 두고 잘게 떨다 멈춘다
+        if (nd.hold > 0 && (nd.hold -= dt) <= 0) needleTo(REST, 0.2, 0, 0.06);
+      }
+      needle.rotation.z = -nd.a;
       // 느린 기기에서는 해상도를 낮춘다
       slow += ((dt > 0.042 ? 1 : -1) - slow) * 0.01;
       if (slow > 0.5 && dpr > 1) { dpr = Math.max(1, dpr - 0.35); slow = -0.5; renderer.setPixelRatio(dpr); renderer.setSize(view.w, view.h, false); }
-      if (view.kick) { view.kick *= Math.exp(-dt * 7); if (Math.abs(view.kick) < 0.0005) view.kick = 0; fit(); }
     }
     paint();
 
     return {
       renderer, scene, camera, view, studio, resize, frame, update, setTier, bakeEnv, small,
       solid: SOLID, hut, slots, rig,
-      anvil: new T.Vector3(hx(ANVIL[0] + 0.05), 0.86 * HUT, hz(ANVIL[1])), // 윗면 가운데
-      furnace: new T.Vector3(hx(fx), 0.72 * HUT, hz(fz + 0.78)), // 아궁이 앞
+      center: CENTER, turn: TURN, reachable: REACHABLE,
+      anvil: hut.localToWorld(new T.Vector3(ANVIL[0] + 0.05, 0.86, ANVIL[1])), // 윗면 가운데
+      furnace: hut.localToWorld(new T.Vector3(fx, 0.72, fz + 0.78)), // 아궁이 앞
+      tree: TREE, // 감나무 밑동 [x, z]
       flare: () => { flame = 1; },
-      kick: (k) => { view.kick = k; },
+      measure: (ratio, hold, on) => { if (!on) nd.a = REST; needleTo(gaugeAngle(ratio), 0.12, 0.075, 0.1, ratio < 1 ? GA[1] - 0.01 : 9); nd.hold = hold; }, // 계기판: 때릴 때마다 맨 아래에서 다시 올라와 그 값에서 잠깐 떨다가 돌아온다. on: 연속 베기의 둘째 타부터는 있던 데서 이어 오른다. 썰지 못한 한 방은 떨려도 빨간 칸에 들어가지 않는다
+      tie: (on) => { rope.visible = on; }, // 허수아비가 없는 동안에는 줄도 없다
     };
   }
 

@@ -8,29 +8,30 @@ window.bot = {
   // 그 자리로 옮겨 서서 한 점을 바라본다
   stand(x, z, tx, ty, tz) { const d = Math.hypot(tx - x, tz - z); Game.player.place({ x, z, yaw: Math.atan2(-(tx - x), -(tz - z)), pitch: Math.atan2(ty - 1.62, d) }); return this.sleep(120); },
   foe() { return this.stand(0, 3, 0, 1.3, 0); },
-  async anvil() { const a = Game.world.anvil; await this.stand(a.x, a.z + 1.4, a.x, a.y, a.z); await this.wait(() => Game.aim.use === 'anvil', 1000); this.key('KeyE'); return this.wait(() => Game.bench, 1500); },
-  slot(i) { const p = Game.world.slots[i].plank.getWorldPosition(new THREE.Vector3()); return this.stand(-4.95, p.z + 0.35, p.x, p.y, p.z); },
+  // 대장간 안쪽 좌표 (x, z)만큼 떨어진 곳에 서서 그 점을 바라본다
+  near(v, x, z) { const t = Game.world.turn, c = Math.cos(t), s = Math.sin(t); return this.stand(v.x + x * c + z * s, v.z + z * c - x * s, v.x, v.y, v.z); },
+  async anvil() { await this.near(Game.world.anvil, 0, 1.4); await this.wait(() => Game.aim.use === 'anvil', 1000); this.key('KeyE'); return this.wait(() => Game.bench, 1500); },
+  slot(i) { const p = Game.world.slots[i].plank.getWorldPosition(new THREE.Vector3()); return this.near(p, 1.32, 0.35); },
   // 모루에서 남은 타격을 완벽하게 친다
   async forge() {
     while (Game.craft?.phase === 'beat' && Game.craft.scores.length < 5) {
       const n = Game.craft.scores.length;
-      if (!(await this.wait(() => !Game.craft || (Game.craft.t > 0.5 && Game.craft.down <= 0 && Math.abs(Game.craft.pos - Game.craft.target) < 0.03)))) break;
+      if (!(await this.wait(() => !Game.craft || (Game.craft.t > 0.5 && Game.craft.down <= 0 && Math.abs(Game.craft.pos - Game.craft.target) < 0.05 * Game.craft.zone)))) break;
       this.key('KeyF');
       await this.wait(() => !Game.craft || Game.craft.scores.length > n, 1000);
       await this.sleep(260);
     }
     return Game.craft?.scores;
   },
-  async cut() {
+  // 한 번 때리고 동작이 끝날 때까지 기다린다. kind: 'normal' 또는 'special'
+  async cut(kind = 'normal') {
     await this.wait(() => Game.act === 'idle' && Game.dummy);
-    Game.press();
-    const z = Game.zone();
-    await this.wait(() => Game.charge >= (z[0] + z[1]) / 2 - 0.02);
-    Game.release();
+    Game.press(kind); Game.release(kind);
+    await this.wait(() => Game.act === 'swing', 500); await this.wait(() => Game.act !== 'swing');
   },
   // 창이 가려지면 브라우저가 화면 갱신을 초당 한 번으로 줄인다. 그때 타이머로 대신 돌린다
   awake() { const c = new MessageChannel(), q = []; let due = 0; c.port1.onmessage = () => { const t = performance.now(); if (t < due) return c.port2.postMessage(0); due = t + 15; for (const f of q.splice(0)) f(t); if (q.length) c.port2.postMessage(0); }; window.requestAnimationFrame = (f) => { if (q.push(f) === 1) c.port2.postMessage(0); return 0; }; },
-  // 손동작을 여러 순간으로 나눠 한 장에 모은다: bot.sheet((t) => Game.swingPose(t, 0.52), [0, 0.05, 0.1])
+  // 손동작을 여러 순간으로 나눠 한 장에 모은다: bot.sheet((t) => Game.pose('saber', t), [0, 0.1, 0.3])
   sheet(poseAt, times, cols = 4) {
     const { renderer: r, scene, camera } = Game.world, w = r.domElement.width, h = r.domElement.height, c = document.createElement('canvas'), k = 1000 / cols / w; c.width = 1000; c.height = Math.ceil(times.length / cols) * h * k;
     const x = c.getContext('2d'); x.font = '16px sans-serif'; x.fillStyle = '#fff';
@@ -49,13 +50,13 @@ window.bot = {
     let last = 0;
     while (this.running) {
       const S = Game.S; Game.speed = speed;
-      if (S.stage !== last) { last = S.stage; this.log.push([S.stage, Math.round((performance.now() - t0) / 1000), S.stats.swings, L.swords(S).map((w) => w.mat + w.shape[0] + '+' + w.lv).join(' '), 'Lv' + L.levelOf(S.spent), '파괴' + S.stats.breaks].join(' | ')); }
+      if (S.stage !== last) { last = S.stage; this.log.push([S.stage, Math.round((performance.now() - t0) / 1000), S.stats.swings, L.swords(S).map((w) => w.mat + w.shape[0] + '+' + w.lv).join(' '), 'Lv' + L.levelOf(S.xp), '파괴' + S.stats.breaks].join(' | ')); }
       if (!$('#modal').hidden) { await this.sleep(150); const i = $('#swordName'); if (i) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); else this.key($('.cards') ? 'Digit' + (1 + Math.floor(Math.random() * 3)) : 'Enter'); await this.sleep(150); continue; }
       if (Game.craft) { Game.speed = 1; await this.forge(); await this.wait(() => !$('#modal').hidden, 5000); continue; }
       if (Game.act !== 'idle' || Game.player.moving) { await this.sleep(16); continue; }
-      const m = L.mods(S.perks), own = Math.max(-1, ...L.swords(S).map((w) => w.mat)), cap = 11 + Math.round(Math.min(own, 16) * 3 / 16); let top = 0; while (L.matCost(top + 1) <= S.gold) top++;
+      const m = L.mods(S.perks), own = Math.max(-1, ...L.swords(S).map((w) => w.mat)), cap = [3, 3, 6, 6, 9, 9][own] ?? 10; let top = 0; while (L.matCost(top + 1) <= S.gold) top++;
       if (top > own) {
-        if (!L.hasRoom(S)) { if (Game.bench) this.key('KeyE'); const f = Game.world.furnace; await this.stand(f.x, f.z + 1.35, f.x, f.y, f.z); await this.wait(() => Game.aim.use === 'furnace' && Game.act === 'idle', 2000); this.key('KeyE'); await this.sleep(60); this.key('KeyE'); await this.wait(() => !S.hand, 2000); continue; }
+        if (!L.hasRoom(S)) { if (Game.bench) this.key('KeyE'); await this.near(Game.world.furnace, 0, 1.35); await this.wait(() => Game.aim.use === 'furnace' && Game.act === 'idle', 2000); this.key('KeyE'); await this.sleep(60); this.key('KeyE'); await this.wait(() => !S.hand, 2000); continue; }
         if (!Game.bench) { await this.anvil(); await this.wait(() => Game.act === 'idle'); }
         this.key('Digit2'); const forms = [...document.querySelectorAll('[data-do=shape]:not([disabled])')].filter((b) => b.dataset.v !== 'dagger'); forms[Math.floor(Math.random() * forms.length)].click();
         this.key('KeyF'); await this.sleep(100); continue;
@@ -68,7 +69,10 @@ window.bot = {
       }
       if (Game.bench) { this.key('KeyE'); await this.sleep(60); }
       if (Math.hypot(Game.player.P.x, Game.player.P.z - 3) > 0.1) await this.foe();
-      await this.cut(); await this.sleep(60);
+      // 일반 공격으로 모자라고 특수 공격(치명타 포함)이면 썰 수 있을 때만 특수 공격을 쓴다. 그 밖에는 누르고 있는다
+      const sp = L.SHAPE[S.hand.shape].sp, a = L.attack(S.hand, m) * (S.first ? m.first : 1), hp = L.hpOf(S.stage);
+      if (sp && a < hp && a * L.specialOf(S.hand, m) * L.hitsOf(S.hand, m) * L.critXOf(m) >= hp) { await this.cut('special'); continue; }
+      const n = S.stats.swings; Game.press(); await this.wait(() => S.stats.swings >= n + 3, 3000); Game.release(); await this.wait(() => Game.act !== 'swing', 2000); await this.sleep(16);
     }
   },
 };

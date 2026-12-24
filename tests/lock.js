@@ -13,9 +13,9 @@ window.lockTest = async function () {
   const turns = async () => { const y = Game.player.P.yaw; dispatchEvent(new PointerEvent('pointermove', { movementX: 80, clientX: 500, clientY: 400, pointerType: 'mouse' })); await bot.sleep(40); return Math.abs(Game.player.P.yaw - y) > 0.05; };
   const ok = (name, want, got) => { const w = JSON.stringify(want), g = JSON.stringify(got); log.push(`${w === g ? '통과' : '실패'} ${name}${w === g ? '' : ` 기대 ${w} 결과 ${g}`}`); };
   const state = () => [title() || (Game.bench ? '모루' : '걷기'), Game.paused, !!el];
-  const click = async () => { view.dispatchEvent(new PointerEvent('pointerdown', { button: 0, bubbles: true, pointerType: 'mouse' })); dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse' })); await bot.sleep(80); };
+  const click = async () => { view.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true })); dispatchEvent(new MouseEvent('mouseup', { button: 0 })); await bot.sleep(80); };
 
-  bot.scene(5, { mat: 1, shape: 'long', lv: 6 }); await bot.sleep(600);
+  bot.scene(5, { mat: 3, shape: 'long', lv: 6 }); await bot.sleep(600);
   await click(); ok('첫 클릭으로 고정', ['걷기', false, true], state());
   await esc(); ok('걷다가 Esc: 일시정지', ['일시정지', true, false], state());
   await bot.sleep(300); await esc(); ok('일시정지에서 Esc: 닫힘', ['걷기', false, false], state()); ok('  고정 전에도 시점이 돈다', true, await turns()); ok('  커서 숨김', 'none', getComputedStyle(view).cursor);
@@ -37,6 +37,6 @@ window.lockTest = async function () {
   await tab(); await esc(); ok('기록에서 Esc: 닫힘', ['걷기', false], state().slice(0, 2));
   await bot.sleep(300); await esc(); if (!title()) await esc(); await tab(); ok('일시정지에서 Tab: 기록', '기록', title()); await tab(); ok('  다시 Tab: 일시정지로', '일시정지', title()); await bot.sleep(300); await esc();
   await bot.wait(() => Game.act === 'idle'); await bot.anvil(); await tab(); ok('모루에서 Tab: 기록', '기록', title()); await tab(); ok('  다시 Tab: 모루로', '모루', state()[0]); bot.key('KeyE'); await bot.sleep(300);
-  Game.S.offer = null; Game.S.spent = Math.max(Game.S.spent, Logic.needOf(Game.S.taken + 2)); Game.refresh(); bot.key('KeyK'); await bot.sleep(200); const t = title(); ok('비급 창에서 Tab: 그대로', [true, t], [await tab(), title()]);
+  Game.S.offer = null; Game.S.xp = Math.max(Game.S.xp, Logic.needOf(Game.S.taken + 2)); Game.refresh(); bot.key('KeyK'); await bot.sleep(200); const t = title(); ok('비급 창에서 Tab: 그대로', [true, t], [await tab(), title()]);
   return log;
 };

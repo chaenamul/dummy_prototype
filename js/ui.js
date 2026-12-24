@@ -6,12 +6,12 @@ window.UI = (function () {
   const pct = (p) => (+(p * 100).toFixed(1)).toLocaleString('en-US') + '%';
 
   // ── 단축키 아이콘 ──
-  const MOUSE = '<svg viewBox="0 0 20 26" width="16" height="21" aria-hidden="true"><rect x="1.5" y="1.5" width="17" height="23" rx="8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M10 2v9H2v-1.5A7.5 7.5 0 0 1 10 2z" fill="currentColor"/></svg>';
-  const LABEL = { Escape: 'Esc', Delete: 'Del', Mouse: MOUSE };
+  const mouse = (half, name) => `<svg viewBox="0 0 20 26" width="16" height="21" role="img" aria-label="${name}"><rect x="1.5" y="1.5" width="17" height="23" rx="8.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="${half}" fill="currentColor"/></svg>`;
+  const LABEL = { Escape: 'Esc', Delete: 'Del', Mouse: mouse('M10 2v9H2v-1.5A7.5 7.5 0 0 1 10 2z', '좌클릭'), Mouse2: mouse('M10 2v9h8v-1.5A7.5 7.5 0 0 0 10 2z', '우클릭') };
   const kbd = (code) => `<kbd>${LABEL[code] || code.replace(/^(Key|Digit)/, '')}</kbd>`;
   // 단축키가 붙은 버튼. 누르면 main.js가 data-key로 이 버튼을 찾는다
   const btn = (key, label, o = '', after = '') => `<button type="button" data-key="${key}" ${o}><span>${label}${/disabled/.test(o) ? '' : kbd(key)}</span>${after}</button>`;
-  const CONTROLS = `<li>${['W', 'A', 'S', 'D'].map((k) => kbd('Key' + k)).join('')}이동</li><li>${kbd('Space')}점프</li><li>${kbd('Mouse')}차지/공격</li><li>${kbd('KeyR')}무기 살펴보기</li>`;
+  const CONTROLS = `<li>${['W', 'A', 'S', 'D'].map((k) => kbd('Key' + k)).join('')}이동</li><li>${kbd('Space')}점프</li><li>${kbd('Mouse')}공격 (꾹 누르면 계속)</li><li>${kbd('Mouse2')}특수 공격</li><li>${kbd('KeyR')}무기 살펴보기</li>`;
 
   function create(world, act) {
     let S = null, tab = 'up', pickMat = 0, pickShape = 'long', lastBody = '';
@@ -32,8 +32,8 @@ window.UI = (function () {
     function maxMat() { let t = 0; while (L.matCost(t + 1) <= S.gold) t++; return t; }
     const newMaterial = () => maxMat() > best();
     function purse() {
-      const lv = L.levelOf(S.spent), need = L.needOf(lv + 1);
-      $('lvText').textContent = lv; $('spent').textContent = `${f(S.spent)} / ${f(need)}`; $('lvBar').style.transform = `scaleX(${Math.min(1, S.spent / need)})`;
+      const lv = L.levelOf(S.xp), from = L.needOf(lv), now = S.xp - from, need = L.needOf(lv + 1) - from;
+      $('lvText').textContent = lv; $('xpText').textContent = `${f(now + 1e-6)} / ${f(need)}`; $('lvBar').style.transform = `scaleX(${Math.min(1, now / need)})`;
       hide('perk', !L.owed(S));
     }
 
@@ -41,9 +41,10 @@ window.UI = (function () {
     let foeStage = 1;
     const hpText = (now, max) => { $('hpText').textContent = `${f(now)} / ${f(max)}`; };
     function foe() { foeStage = S.stage; $('foeName').textContent = `${foeStage}단계 · ${L.dummyName(foeStage)}`; hpHeal(); }
-    function hpHit(dmg, hp) {
+    // dmg: 이번 공격에서 지금까지 들어간 데미지, before: 바로 앞 타까지의 데미지
+    function hpHit(dmg, hp, before = 0) {
       const left = Math.max(0, 1 - dmg / hp), a = $('hpFill'), b = $('hpLag');
-      a.className = b.className = ''; a.style.transform = `scaleX(${left})`; b.style.transform = 'scaleX(1)';
+      a.className = b.className = ''; a.style.transform = `scaleX(${left})`; b.style.transform = `scaleX(${Math.max(0, 1 - before / hp)})`;
       void b.offsetWidth; b.className = 'drain'; b.style.transform = `scaleX(${left})`; hpText(Math.max(0, hp - dmg), hp);
     }
     function hpHeal() { const a = $('hpFill'), b = $('hpLag'); a.className = 'heal'; b.className = ''; a.style.transform = b.style.transform = 'scaleX(1)'; hpText(L.hpOf(foeStage), L.hpOf(foeStage)); setTimeout(() => (a.className = ''), 300); }
@@ -63,19 +64,18 @@ window.UI = (function () {
       floats.push(n); setTimeout(() => { d.remove(); floats.splice(floats.indexOf(n), 1); }, 1100);
     }
     function place(toScreen) { for (const { d, v, half } of floats) { const p = toScreen(v), w = innerWidth; d.style.visibility = p ? '' : 'hidden'; if (p) d.style.transform = `translate(${(p[0] > 0 && p[0] < w ? Math.max(half, Math.min(w - half, p[0])) : p[0]).toFixed(1)}px, ${p[1].toFixed(1)}px)`; } }
-    function gauge(c, zone, state) {
-      $('fill').style.transform = `scaleX(${Math.min(1, c)})`;
-      if (zone) { $('zone').style.left = zone[0] * 100 + '%'; $('zone').style.width = (zone[1] - zone[0]) * 100 + '%'; }
-      $('gauge').className = state || '';
-    }
 
     // ── 매 프레임: 무엇을 보고 있는가에 따라 띄울 것 ──
-    function tick({ aim, auto, bench, craft, sure, held, inspect }) {
+    function tick({ aim, auto, bench, craft, sure, inspect, attack, way }) {
       const walk = !bench && !craft, ask = walk && !auto && !inspect, menu = bench || craft || isOpen();
       $('foe').classList.toggle('on', walk && aim.foe);
       $('cross').hidden = !walk; $('cross').className = aim.foe ? 'foe' : aim.use !== null ? 'use' : '';
-      hide('gauge', !(walk && S.hand && !inspect && (aim.foe || held))); document.body.classList.toggle('look', !!inspect);
+      document.body.classList.toggle('look', !!inspect);
       hide('keys', !walk || S.stage > 3 || inspect); hide('auto', menu || S.stage < 3);
+      // 마우스 두 버튼이 하는 일. 특수 공격이 없는 모양이면 오른쪽 버튼은 없다
+      const sp = S.hand && L.SHAPE[S.hand.shape].sp; hide('bHit', menu || !S.hand); hide('bSpec', menu || !sp); if (sp) put($('bSpec'), sp.name + kbd('Mouse2'));
+      $('bHit').classList.toggle('on', attack === 'normal'); $('bSpec').classList.toggle('on', attack === 'special');
+      hide('way', menu || !way); $('way').classList.toggle('right', way < 0);
       hide('info', !inspect); if (inspect) put($('info'), infoHTML());
       let h = '';
       if (ask && aim.use === 'anvil') h = `<div class="acts">${btn('KeyE', '강화, 검 제작', 'data-do="use"')}</div>`;
@@ -90,7 +90,7 @@ window.UI = (function () {
     $('info').addEventListener('click', (e) => { if (e.target.closest('button')) act.inspect(); });
     $('prompt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; FX.Sound.wake(); act[b.dataset.do](); b.blur(); });
 
-    const spec = (m, sw) => [['치명타 확률', pct(L.critOf(sw, m))], ['치명타 데미지', pct(L.critXOf(sw, m))], ['완벽 베기 데미지', pct(m.perfect)]];
+    const spec = (m, sw) => [['치명타 확률', pct(L.critOf(sw, m))], ['치명타 데미지', pct(L.critXOf(m))], ...(L.SHAPE[sw.shape].sp ? [['특수 공격', `${L.SHAPE[sw.shape].sp.name} ${pct(L.specialOf(sw, m))}${L.hitsOf(sw, m) > 1 ? ` × ${L.hitsOf(sw, m)}` : ''}`]] : [])];
     const dl = (rows) => `<dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
 
     // ── 무기 정보창 (살펴보기) ──
@@ -128,7 +128,7 @@ window.UI = (function () {
       if (pickMat > top) pickMat = top; if (pickMat < lo) pickMat = lo;
       let mats = '';
       for (let t = top + 1; t >= lo; t--) { const c = L.matCost(t), no = c > S.gold; mats += `<button type="button" data-do="mat" data-v="${t}" aria-pressed="${t === pickMat}" ${no ? 'disabled' : ''}><img src="${thumb({ mat: t, shape: 'great' })}" alt=""><span>${L.material(t).name}</span><em>${c ? f(c) : '공짜'}</em></button>`; }
-      const forms = L.SHAPES.map((s) => { const lock = S.stage < s.unlock; return `<button type="button" data-do="shape" data-v="${s.id}" aria-pressed="${s.id === pickShape}" ${lock ? 'disabled' : ''}><img src="${thumb({ mat: pickMat, shape: s.id })}" alt="" ${lock ? 'style="filter:brightness(0);opacity:.35"' : ''}><span>${s.name}</span><small>${lock ? `${s.unlock}단계부터` : s.note}</small></button>`; }).join('');
+      const forms = L.SHAPES.map((s) => { const lock = S.stage < s.unlock; return `<button type="button" data-do="shape" data-v="${s.id}" aria-pressed="${s.id === pickShape}" ${lock ? 'disabled' : ''}><img src="${thumb({ mat: pickMat, shape: s.id })}" alt="" ${lock ? 'style="filter:brightness(0);opacity:.35"' : ''}><span>${s.name}</span><small>${lock ? `${s.unlock}단계부터` : s.note}</small>${!lock && s.sp ? `<small class="sp">${kbd('Mouse2')}${s.sp.name}</small>` : ''}</button>`; }).join('');
       const at = (q) => L.attack({ mat: pickMat, shape: pickShape, q: q * m.quality, lv: 0 }, m), c = L.matCost(pickMat);
       return [`<div class="split"><section><h2>재료</h2><div class="mats">${mats}</div></section><section><h2>모양</h2><div class="forms">${forms}</div></section></div>`,
         btn('KeyF', '제작하기', `class="go" data-do="craft" ${room ? '' : 'disabled'}`, `<small>${room ? (c ? f(c) + ' 골드' : '공짜') : '거치대가 가득 찼다'}</small>${room ? `<small>공격력 ${f(at(0.65))} ~ ${f(at(2.5))}</small>` : ''}`)];
@@ -168,7 +168,7 @@ window.UI = (function () {
 
     // ── 늘 떠 있는 버튼 ──
     function auto(on) { $('auto').setAttribute('aria-pressed', on); put($('auto'), `자동 베기 ${on ? '끄기' : '켜기'}${kbd('KeyQ')}`); }
-    put($('keys'), `${CONTROLS}<li>${kbd('Tab')}기록</li>`); put($('grab'), `${kbd('Mouse')}시점 조작`); put($('perk'), '비급 고르기' + kbd('KeyK'));
+    put($('keys'), `${CONTROLS.replace(/<li>(?:(?!<li>).)*특수 공격<\/li>/, '')}<li>${kbd('Tab')}기록</li>`); put($('grab'), `${kbd('Mouse')}시점 조작`); put($('bHit'), '공격' + kbd('Mouse')); put($('perk'), '비급 고르기' + kbd('KeyK'));
     put($('forgeHit'), `<span>내려치기${kbd('KeyF')}</span>`); put($('forgeQuit'), `<span>그만두기${kbd('KeyE')}</span>`);
     put($('tab-up'), '강화' + kbd('Digit1')); put($('tab-make'), '검 제작' + kbd('Digit2')); put($('leave'), '나가기' + kbd('KeyE'));
     for (const [id, run] of [['auto', act.auto], ['perk', act.perks], ['tMenu', act.pause], ['tLook', act.inspect]]) $(id).onclick = (e) => { FX.Sound.wake(); e.currentTarget.blur(); run(); };
@@ -185,8 +185,9 @@ window.UI = (function () {
 
     const rank = (p) => `${S.perks[p.id] || 0}레벨`;
     function perkModal(done, closed) {
+      const born = performance.now(); // 때리던 중에 뜨므로, 뜨자마자 눌린 것은 고른 것으로 치지 않는다
       const o = S.offer, n = 2 + S.taken; // 아직 고르지 않은 첫 레벨
-      modal(`<h2 id="modalTitle">레벨 ${n}</h2><p class="muted">비급 하나를 익힌다</p><div class="cards">${o.map((id, i) => { const p = L.PERK[id]; return btn('Digit' + (i + 1), p.name, `data-v="${id}"`, `<em>${p.desc}</em><small>${rank(p)}${p.max ? ` (최대 ${p.max}레벨)` : ''}</small>`); }).join('')}</div><div class="row">${btn('Escape', '나중에 고르기', 'data-v="later"')}</div>`, { pick: (v) => { if (!v) return; close(); if (v === 'later') closed(); else done(v); }, esc: () => { close(); closed(); } });
+      modal(`<h2 id="modalTitle">레벨 ${n}</h2><p class="muted">비급 하나를 익힌다</p><div class="cards">${o.map((id, i) => { const p = L.PERK[id]; return btn('Digit' + (i + 1), p.name, `data-v="${id}"`, `<em>${p.desc}</em><small>${rank(p)}${p.max ? ` (최대 ${p.max}레벨)` : ''}</small>`); }).join('')}</div><div class="row">${btn('Escape', '나중에 고르기', 'data-v="later"')}</div>`, { pick: (v) => { if (!v || performance.now() - born < 400) return; close(); if (v === 'later') closed(); else done(v); }, esc: () => { close(); closed(); } });
     }
     function swordModal(sw, done) {
       const m = L.mods(S.perks);
@@ -198,7 +199,7 @@ window.UI = (function () {
     }
     const span = (s) => { const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60; return (h ? h + '시간 ' : '') + m + '분 ' + Math.floor(s % 60) + '초'; };
     const num = (n) => n.toLocaleString('en-US');
-    const statRows = () => { const t = S.stats, lv = L.levelOf(S.spent); return `<dl><dt>썬 허수아비</dt><dd>${num(S.stage - 1)}</dd><dt>가장 센 한 방</dt><dd>${f(t.top)}</dd><dt>벤 횟수</dt><dd>${num(t.swings)} <span class="muted">(완벽 ${num(t.perfects)})</span></dd><dt>제작한 검</dt><dd>${t.crafted}</dd><dt>강화</dt><dd>${num(t.enh)} <span class="muted">(실패 ${num(t.fails)}, 파괴 ${num(t.breaks)})</span></dd><dt>레벨</dt><dd>${lv}</dd><dt>사용한 골드</dt><dd>${f(S.spent)} / ${f(L.needOf(lv + 1))}</dd><dt>훈련한 시간</dt><dd>${span(t.time)}</dd></dl>`; };
+    const statRows = () => { const t = S.stats, lv = L.levelOf(S.xp); return `<dl><dt>썬 허수아비</dt><dd>${num(S.stage - 1)}</dd><dt>가장 센 한 방</dt><dd>${f(t.top)}</dd><dt>때린 횟수</dt><dd>${num(t.swings)} <span class="muted">(특수 공격 ${num(t.specials)})</span></dd><dt>제작한 검</dt><dd>${t.crafted}</dd><dt>강화</dt><dd>${num(t.enh)} <span class="muted">(실패 ${num(t.fails)}, 파괴 ${num(t.breaks)})</span></dd><dt>레벨</dt><dd>${lv}</dd><dt>얻은 경험치</dt><dd>${f(S.xp + 1e-6)}</dd><dt>사용한 골드</dt><dd>${f(S.spent)}</dd><dt>훈련한 시간</dt><dd>${span(t.time)}</dd></dl>`; };
     // 일시정지 메뉴와 그 안의 기록
     function pauseModal(resume, reset) {
       const mute = () => `${S.opts.mute ? '소리 꺼짐' : '소리 켜짐'}${kbd('KeyM')}`, back = () => { close(); resume(); };
@@ -228,7 +229,7 @@ window.UI = (function () {
 
     return {
       kbd, set(s) { S = s; shownGold = s.gold; lastBody = ''; tab = 'up'; pickShape = 'long'; close(); forge(false); },
-      refresh() { purse(); panel(); }, foe, shown: () => foeStage, hpHit, hpHeal, call, number, place, gauge, tick, panel, show, tickGold, newMaterial,
+      refresh() { purse(); panel(); }, foe, shown: () => foeStage, hpHit, hpHeal, call, number, place, tick, panel, show, tickGold, newMaterial,
       forge, beat, pips, auto, perkModal, swordModal, pauseModal, statsModal, endModal, isOpen, escape, hotkey,
     };
   }

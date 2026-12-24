@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>허수아비 일격</title>
-<meta name="claude:search" content="검을 직접 두드려 만들고 강화해서 데미지 측정용 허수아비를 한 번에 써는 1인칭 3D 브라우저 게임. WASD로 걷고 점프하며, 모루에서 강화하고 벽 거치대에 검을 다섯 자루까지 걸고 용광로에 녹인다. 허수아비는 맞자마자 최대 체력만큼 회복하므로 한 방에 그 이상을 내야 하고, 썰 때마다 체력이 10배인 다음 허수아비가 나온다. 강화 실패와 파괴 확률, 쓴 골드로 오르는 레벨과 비급, 자동 베기. 검 강화 게임, 대장장이 게임, 방치형 성장 게임, sword forging and upgrade incremental game, one-hit training dummy.">
+<meta name="claude:search" content="검을 직접 두드려 만들고 강화해서 데미지 측정용 허수아비를 한 번에 써는 1인칭 3D 브라우저 게임. WASD로 걷고 점프하며, 모루에서 강화하고 벽 거치대에 검을 다섯 자루까지 걸고 용광로에 녹인다. 허수아비는 맞자마자 최대 체력만큼 회복하므로 한 방에 그 이상을 내야 하고, 썰 때마다 체력이 10배인 다음 허수아비가 나온다. 강화 실패와 파괴 확률, 때린 횟수로 오르는 레벨과 비급, 자동 베기. 검 강화 게임, 대장장이 게임, 방치형 성장 게임, sword forging and upgrade incremental game, one-hit training dummy.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&display=swap">
 <link rel="preload" href="fonts/SBAggroM.woff" as="font" type="font/woff" crossorigin>
@@ -25,23 +25,23 @@
       <p class="line"><span>골드</span><b id="gold">0</b></p>
       <p class="line"><span>레벨</span><b id="lvText">1</b></p>
       <div id="lvTrack"><i id="lvBar"></i></div>
-      <p class="line"><span>사용한 골드</span><b id="spent"></b></p>
+      <p class="line"><span>경험치</span><b id="xpText"></b></p>
       <button id="perk" type="button" data-key="KeyK" hidden></button>
     </div>
   </div>
   <div id="call" aria-live="polite"></div>
   <div id="nums" aria-hidden="true"></div>
   <div id="prompt" hidden></div>
+  <p id="way" hidden>모루</p>
   <p id="grab" hidden></p>
   <ul id="keys" class="keys" hidden></ul>
   <div id="info" hidden></div>
   <div id="swing">
-    <div id="gauge" hidden><i id="zone"></i><i id="fill"></i></div>
-    <button id="auto" type="button" data-key="KeyQ" aria-pressed="false" hidden></button>
+    <div id="moves"><button id="bHit" class="pc" type="button" hidden></button><button id="bSpec" class="pc" type="button" hidden></button><button id="auto" type="button" data-key="KeyQ" aria-pressed="false" hidden></button></div>
     <div id="acts" hidden></div>
   </div>
   <div id="stick" aria-hidden="true"><i></i></div>
-  <div id="thumbs"><button id="tJump" type="button">점프</button><button id="tHit" type="button">베기</button></div>
+  <div id="thumbs"><button id="tJump" type="button">점프</button><button id="tSpec" type="button" hidden>특수</button><button id="tHit" type="button">공격</button></div>
 </div>
 
 <aside id="panel" hidden aria-label="모루 메뉴">

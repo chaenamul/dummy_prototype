@@ -48,7 +48,7 @@ kbd:has(svg) { border: 0; padding: 0; min-width: 0; }
 #purse { grid-column: 3; justify-self: end; min-width: 224px; width: max-content; background: var(--pine); border-radius: 10px; padding: 10px 14px 12px; display: grid; gap: 5px; }
 .line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 14px; line-height: 1.3; color: var(--soft); white-space: nowrap; }
 .line b { font-family: var(--disp); font-weight: 500; color: var(--text); }
-#gold { font-size: 21px; color: var(--straw); } #lvText { font-size: 17px; } #spent { font-size: 13px; }
+#gold { font-size: 21px; color: var(--straw); } #lvText { font-size: 17px; } #xpText { font-size: 13px; }
 #lvTrack { height: 6px; border-radius: 3px; background: var(--deep); overflow: hidden; }
 #lvBar { display: block; height: 100%; background: var(--leaf); transform-origin: 0 50%; }
 #perk { background: var(--straw); color: #2b2208; margin-top: 5px; padding: 4px 10px; min-height: 40px; }
@@ -87,7 +87,7 @@ kbd:has(svg) { border: 0; padding: 0; min-width: 0; }
 #nums div { position: absolute; left: 0; top: 0; }
 #nums b { position: absolute; white-space: nowrap; text-align: center; font: 500 38px/1 var(--disp); color: #fff; -webkit-text-stroke: 5px var(--deep); paint-order: stroke fill; transform: translate(-50%, -64%); animation: rise 1.05s cubic-bezier(.15, .8, .3, 1) both; }
 #nums small { display: block; font: 700 18px/1 var(--body); margin-bottom: 3px; -webkit-text-stroke-width: 4px; color: var(--straw); }
-#nums .perfect { font-size: 48px; color: var(--straw); }
+#nums .special { font-size: 48px; color: var(--straw); }
 #nums .crit { font-size: 56px; color: #ff7a55; }
 #nums .crit small { color: #ffd9c9; }
 #nums .weak { font-size: 30px; color: #d5e5e0; }
@@ -95,15 +95,14 @@ kbd:has(svg) { border: 0; padding: 0; min-width: 0; }
 @keyframes rise { 0% { transform: translate(-50%, -20%) scale(.4); opacity: 0; } 14% { transform: translate(-50%, -60%) scale(1.14); opacity: 1; } 30% { transform: translate(-50%, -64%) scale(1); } 70% { opacity: 1; } 100% { transform: translate(-50%, -165%); opacity: 0; } }
 
 #swing { position: absolute; left: 50%; bottom: 20px; width: min(420px, calc(100% - 32px)); transform: translateX(-50%); text-align: center; }
-#gauge { max-width: 360px; margin: 0 auto; }
-#gauge { position: relative; height: 26px; background: var(--deep); border: 4px solid var(--deep); border-radius: 9px; overflow: hidden; }
-#gauge i { position: absolute; top: 0; bottom: 0; left: 0; }
-#zone { background: var(--straw); }
-#fill { width: 100%; transform: scaleX(0); transform-origin: 0 50%; background: #fff; mix-blend-mode: normal; border-right: 0; opacity: .82; }
-#gauge.on { box-shadow: 0 0 0 3px #fff; }
-#gauge.hit { box-shadow: 0 0 0 4px var(--straw); }
-#auto { background: var(--pine); margin-top: 10px; white-space: nowrap; }
-#auto[aria-pressed=true] { background: var(--straw); color: #2b2208; }
+#moves { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; position: relative; left: 50%; width: max-content; max-width: calc(100vw - 24px); transform: translateX(-50%); }
+#moves button { background: var(--pine); white-space: nowrap; }
+#moves .pc.on { background: var(--lift); }
+#way { position: absolute; top: 46%; left: 18px; display: flex; align-items: center; gap: 8px; padding: 11px 14px 11px 11px; border-radius: 8px; background: var(--pine); font: 500 16px/1 var(--disp); }
+#way::before { content: ""; border: solid transparent; border-width: 9px 13px 9px 0; border-right-color: #ff5a34; animation: nudge 1s ease-in-out infinite alternate; }
+#way.right { left: auto; right: 18px; padding: 11px 11px 11px 14px; flex-direction: row-reverse; } #way.right::before { border-width: 9px 0 9px 13px; border-left-color: #ff5a34; animation-direction: alternate-reverse; }
+@keyframes nudge { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
+#moves #auto[aria-pressed=true] { background: var(--straw); color: #2b2208; }
 
 /* 메뉴가 열려 있을 때 같은 자리에 놓이는 동작 버튼 */
 #acts { display: flex; justify-content: center; gap: 8px; }
@@ -163,6 +162,7 @@ kbd:has(svg) { border: 0; padding: 0; min-width: 0; }
 .forms img { width: 100%; height: auto; }
 .forms span { font: 500 18px/1.2 var(--disp); display: flex; justify-content: space-between; align-items: center; }
 .forms small { font-size: 13px; line-height: 1.35; color: var(--soft); font-weight: 500; }
+.forms .sp { display: flex; align-items: center; gap: 6px; color: var(--text); } .forms .sp kbd { margin: 0; height: 18px; } .forms .sp svg { width: 13px; height: 17px; }
 .perks { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0; list-style: none; }
 .perks li { background: var(--deep); border-radius: 8px; padding: 6px 10px; font-size: 14px; }
 .perks b { font-weight: 700; display: block; }
@@ -221,8 +221,9 @@ dd { margin: 0; font: 500 15px/1.4 var(--disp); text-align: right; }
 .touch #thumbs { right: 18px; width: 124px; height: 170px; }
 #thumbs button { position: absolute; border-radius: 50%; touch-action: none; font: 500 20px/1 var(--disp); padding: 0; }
 #tHit { right: 0; bottom: 0; width: 104px; height: 104px; background: var(--red); }
+#tSpec { right: 112px; bottom: 0; width: 66px; height: 66px; background: var(--lift); font-size: 17px !important; }
 #tJump { left: 0; top: 0; width: 60px; height: 60px; background: var(--pine); font-size: 16px !important; }
-[data-mode=bench] :is(#stick, #thumbs, #gauge) { display: none !important; }
+[data-mode=bench] :is(#stick, #thumbs) { display: none !important; }
 .touch #keys { display: none; }
 .touch #prompt { top: auto; bottom: 258px; }
 
@@ -241,7 +242,7 @@ dd { margin: 0; font: 500 15px/1.4 var(--disp); text-align: right; }
   [data-mode=bench] #call, .touch[data-mode=bench] #call { bottom: 34%; }
   [data-mode=bench] #swing { bottom: 8px; }
   #call { font-size: clamp(28px, 7vw, 44px); }
-  #nums b { font-size: 30px; } #nums .perfect { font-size: 38px; } #nums .crit { font-size: 44px; }
+  #nums b { font-size: 30px; } #nums .special { font-size: 38px; } #nums .crit { font-size: 44px; }
   #info { top: auto; right: 12px; bottom: 12px; width: auto; transform: none; } #info dl { grid-template-columns: auto auto auto auto; }
   .look #swing { visibility: hidden; } .touch #info .close { background: var(--lift); width: 100%; margin: 12px 0 0; padding: 12px; justify-content: center; color: var(--text); }
   .touch #swing { bottom: 200px; width: min(300px, calc(100% - 32px)); }
