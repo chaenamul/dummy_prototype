@@ -21,7 +21,7 @@
   const queue = [];
   const after = (t, fn) => queue.push({ t, fn });
 
-  const ui = UI.create(world, { craft: startCraft, enhance: doEnhance, use, leave: leaveBench, strike: craftHit, quit: quitCraft, auto: toggleAuto, mute: toggleMute, pause, inspect: toggleInspect, perks });
+  const ui = UI.create(world, { craft: startCraft, enhance: doEnhance, use, leave: leaveBench, strike: craftHit, quit: quitCraft, auto: toggleAuto, anvil: toAnvil, mute: toggleMute, pause, inspect: toggleInspect, perks });
   const player = Player.create(world.solid, Snd.step, () => Snd.step(2.4));
   function refresh() { ui.refresh(); hangRack(); mark(); touch(); }
 
@@ -375,6 +375,12 @@
     if (auto) stopAuto();
     bench = true; letDown(); grab(); setAct('return'); blend(0.5); player.place(BENCH); freeMouse(); Snd.click();
     $('panel').hidden = false; ui.show(S.hand ? 'up' : 'make'); layBlade(); mark(); layout();
+  }
+  // 어디에 있든 모루 앞으로 가서 메뉴를 연다. 터지지 않은 검흔이 남았거나 검을 녹이는 중이면 끝나자마자 간다
+  function toAnvil() {
+    if (bench || craft || ui.isOpen()) return;
+    if (act === 'melt' || (act === 'swing' && hit.root && progress(hit) < hit.mv.hit)) return after(0.05, toAnvil);
+    enterBench();
   }
   function leaveBench() {
     if (!bench || craft || act === 'enhance') return;

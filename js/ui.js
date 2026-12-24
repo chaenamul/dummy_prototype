@@ -71,7 +71,7 @@ window.UI = (function () {
       $('foe').classList.toggle('on', walk && aim.foe);
       $('cross').hidden = !walk; $('cross').className = aim.foe ? 'foe' : aim.use !== null ? 'use' : '';
       document.body.classList.toggle('look', !!inspect);
-      hide('keys', !walk || S.stage > 3 || inspect); hide('auto', menu || S.stage < 3);
+      hide('keys', !walk || S.stage > 3 || inspect); hide('auto', menu || S.stage < 3); hide('toAnvil', menu);
       // 마우스 두 버튼이 하는 일. 특수 공격이 없는 모양이면 오른쪽 버튼은 없다
       const sp = S.hand && L.SHAPE[S.hand.shape].sp; hide('bHit', menu || !S.hand); hide('bSpec', menu || !sp); if (sp) put($('bSpec'), sp.name + kbd('Mouse2'));
       $('bHit').classList.toggle('on', attack === 'normal'); $('bSpec').classList.toggle('on', attack === 'special');
@@ -168,10 +168,10 @@ window.UI = (function () {
 
     // ── 늘 떠 있는 버튼 ──
     function auto(on) { $('auto').setAttribute('aria-pressed', on); put($('auto'), `자동 베기 ${on ? '끄기' : '켜기'}${kbd('KeyQ')}`); }
-    put($('keys'), `${CONTROLS.replace(/<li>(?:(?!<li>).)*특수 공격<\/li>/, '')}<li>${kbd('Tab')}기록</li>`); put($('grab'), `${kbd('Mouse')}시점 조작`); put($('bHit'), '공격' + kbd('Mouse')); put($('perk'), '비급 고르기' + kbd('KeyK'));
+    put($('keys'), `${CONTROLS.replace(/<li>(?:(?!<li>).)*특수 공격<\/li>/, '')}<li>${kbd('Tab')}기록</li>`); put($('grab'), `${kbd('Mouse')}시점 조작`); put($('bHit'), '공격' + kbd('Mouse')); put($('perk'), '비급 고르기' + kbd('KeyK')); put($('toAnvil'), '모루로 가기' + kbd('KeyT'));
     put($('forgeHit'), `<span>내려치기${kbd('KeyF')}</span>`); put($('forgeQuit'), `<span>그만두기${kbd('KeyE')}</span>`);
     put($('tab-up'), '강화' + kbd('Digit1')); put($('tab-make'), '검 제작' + kbd('Digit2')); put($('leave'), '나가기' + kbd('KeyE'));
-    for (const [id, run] of [['auto', act.auto], ['perk', act.perks], ['tMenu', act.pause], ['tLook', act.inspect]]) $(id).onclick = (e) => { FX.Sound.wake(); e.currentTarget.blur(); run(); };
+    for (const [id, run] of [['auto', act.auto], ['toAnvil', act.anvil], ['perk', act.perks], ['tMenu', act.pause], ['tLook', act.inspect]]) $(id).onclick = (e) => { FX.Sound.wake(); e.currentTarget.blur(); run(); };
 
     // ── 창 ──
     let onEsc = null; // Esc를 누르면 할 일
@@ -204,7 +204,7 @@ window.UI = (function () {
     function pauseModal(resume, reset) {
       const mute = () => `${S.opts.mute ? '소리 꺼짐' : '소리 켜짐'}${kbd('KeyM')}`, back = () => { close(); resume(); };
       modal(`<h2 id="modalTitle">일시정지</h2><div class="list">${btn('Escape', '계속하기', 'class="go" data-v="resume"')}${btn('Tab', '기록', 'data-v="stats"')}${btn('KeyM', '', 'data-v="mute"')}</div>
-        <h3 class="pc">조작</h3><ul class="keys pc">${CONTROLS}<li>${kbd('KeyQ')}자동 베기</li><li>${kbd('KeyE')}모루·용광로·거치대</li></ul>`, {
+        <h3 class="pc">조작</h3><ul class="keys pc">${CONTROLS}<li>${kbd('KeyQ')}자동 베기</li><li>${kbd('KeyT')}모루로 가기</li><li>${kbd('KeyE')}모루·용광로·거치대</li></ul>`, {
         esc: back, pick: (v, b) => { if (v === 'resume') back(); else if (v === 'stats') statsModal(back, reset, () => pauseModal(resume, reset)); else { act.mute(); b.innerHTML = `<span>${mute()}</span>`; } } });
       $('sheet').querySelector('[data-v=mute]').innerHTML = `<span>${mute()}</span>`;
     }
