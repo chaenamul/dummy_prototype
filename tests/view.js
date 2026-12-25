@@ -3,7 +3,7 @@ window.view = {
   async scene(stage = 14, hand = { mat: 6, shape: 'long', lv: 11 }) {
     if (!document.querySelector('#modal').hidden) bot.key('Escape'); if (Game.bench) bot.key('Escape');
     bot.scene(stage, hand, [{ mat: 3, shape: 'saber', lv: 3 }, { mat: 5, shape: 'great', lv: 7 }, null, { mat: 5, shape: 'dagger', lv: 12 }]);
-    Object.assign(Game.S, { gold: 38000, spent: 41000, xp: 507, taken: 15, offer: null, perks: { power: 4, crit: 3, critx: 2, special: 1, first: 1, gold: 3 } }); Game.refresh(); await bot.sleep(600);
+    Object.assign(Game.S, { gold: 90000, spent: 41000, xp: 507, taken: 15, offer: null, perks: { power: 4, crit: 3, critx: 2, special: 1, first: 1, gold: 3 } }); Game.refresh(); await bot.sleep(600);
   },
   async foe() { await this.scene(); Game.player.place({ x: 0.5, z: 2.9, yaw: 0.17, pitch: -0.06 }); await bot.sleep(500); },
   async bench(tab) { await this.scene(); await bot.anvil(); await bot.wait(() => Game.bench); if (tab) bot.key('Digit' + tab); await bot.sleep(900); },
@@ -11,7 +11,7 @@ window.view = {
   async furnace() { await this.scene(); await bot.near(Game.world.furnace, 0, 1.35); await bot.sleep(500); },
   async inspect() { await this.foe(); bot.key('KeyR'); await bot.sleep(1100); },
   async pause() { await this.foe(); bot.key('Escape'); await bot.sleep(300); },
-  async forge() { await this.bench(2); bot.key('KeyF'); await bot.wait(() => Game.craft?.phase === 'beat' && Game.craft.t > 0.6); await bot.wait(() => Game.craft.scores.length || (bot.forge(), true)); await bot.wait(() => Game.craft.scores.length >= 2); },
+  async forge() { await this.bench(1); bot.key('KeyF'); bot.key('KeyF'); await bot.wait(() => Game.craft?.phase === 'beat' && Game.craft.t > 0.6); await bot.wait(() => Game.craft.scores.length || (bot.forge(), true)); await bot.wait(() => Game.craft.scores.length >= 2); },
   async perks() { await this.scene(); Game.S.taken = 14; Game.refresh(); bot.key('KeyK'); await bot.sleep(300); },
   // README 그림용 번호표. [선택자 또는 세계 좌표, 가로 비율, 세로 비율] 순서대로 1, 2, 3…
   tag(list) {

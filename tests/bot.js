@@ -41,7 +41,7 @@ window.bot = {
   // 특정 단계와 검으로 바로 이동 (연출 확인용)
   scene(stage, sw, rack = []) {
     const S = Game.S, full = (w, i) => (w ? { id: i + 1, name: '', grade: '명품', q: 1.5, ...w } : null);
-    Object.assign(S, { stage, offer: null, first: true, hand: full(sw, 0), rack: Array.from({ length: 5 }, (_, i) => full(rack[i], i + 1)), nextId: 9 });
+    Object.assign(S, { stage, offer: null, first: true, hand: full(sw, 0), rack: Array.from({ length: 5 }, (_, i) => full(rack[i], i + 1)), nextId: 9 }); S.known = Math.max(-1, ...Logic.swords(S).map((w) => w.mat));
     Game.begin();
   },
   // 처음부터 단축키로 플레이한다 (모양만 버튼을 누른다). bot.log에 단계별 기록이 남는다
@@ -54,18 +54,18 @@ window.bot = {
       if (!$('#modal').hidden) { await this.sleep(150); const i = $('#swordName'); if (i) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); else this.key($('.cards') ? 'Digit' + (1 + Math.floor(Math.random() * 3)) : 'Enter'); await this.sleep(150); continue; }
       if (Game.craft) { Game.speed = 1; await this.forge(); await this.wait(() => !$('#modal').hidden, 5000); continue; }
       if (Game.act !== 'idle' || Game.player.moving) { await this.sleep(16); continue; }
-      const m = L.mods(S.perks), own = Math.max(-1, ...L.swords(S).map((w) => w.mat)), cap = [3, 3, 6, 6, 9, 9][own] ?? 10; let top = 0; while (L.matCost(top + 1) <= S.gold) top++;
-      if (top > own) {
+      const m = L.mods(S.perks), own = S.known, cap = [3, 3, 6, 6, 9, 9][own] ?? 10;
+      if (L.matCost(own + 1) <= S.gold) {
         if (!L.hasRoom(S)) { if (Game.bench) this.key('KeyE'); await this.near(Game.world.furnace, 0, 1.35); await this.wait(() => Game.aim.use === 'furnace' && Game.act === 'idle', 2000); this.key('KeyE'); await this.sleep(60); this.key('KeyE'); await this.wait(() => !S.hand, 2000); continue; }
         if (!Game.bench) { await this.anvil(); await this.wait(() => Game.act === 'idle'); }
-        this.key('Digit2'); const forms = [...document.querySelectorAll('[data-do=shape]:not([disabled])')].filter((b) => b.dataset.v !== 'dagger'); forms[Math.floor(Math.random() * forms.length)].click();
+        this.key('Digit1'); this.key('KeyF'); const forms = [...document.querySelectorAll('[data-do=shape]:not([disabled])')].filter((b) => b.dataset.v !== 'dagger'); forms[Math.floor(Math.random() * forms.length)].click();
         this.key('KeyF'); await this.sleep(100); continue;
       }
       if (!S.hand) { await this.slot(S.rack.findIndex(Boolean)); this.key('KeyE'); await this.wait(() => S.hand, 1000); continue; }
       const c = S.hand.lv < L.MAX_LV ? L.enhCost(S.hand, m) : Infinity;
       if (S.hand.lv < cap && S.gold >= c * (Game.bench ? 1 : 1.5)) {
         if (!Game.bench) { await this.anvil(); await this.wait(() => Game.act === 'idle'); }
-        this.key('Digit1'); this.key(L.enhOdds(S.hand, m).brk >= 0.03 && S.gold >= c * L.safeRate(S.hand.lv) * 1.5 ? 'KeyG' : 'KeyF'); await this.sleep(60); continue;
+        this.key('Digit2'); this.key(L.enhOdds(S.hand, m).brk >= 0.03 && S.gold >= c * L.safeRate(S.hand.lv) * 1.5 ? 'KeyG' : 'KeyF'); await this.sleep(60); continue;
       }
       if (Game.bench) { this.key('KeyE'); await this.sleep(60); }
       if (Math.hypot(Game.player.P.x, Game.player.P.z - 3) > 0.1) await this.foe();

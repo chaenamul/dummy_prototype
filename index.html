@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>허수아비 일격</title>
-<meta name="claude:search" content="검을 직접 두드려 만들고 강화해서 데미지 측정용 허수아비를 한 번에 써는 1인칭 3D 브라우저 게임. WASD로 걷고 점프하며, 모루에서 강화하고 벽 거치대에 검을 다섯 자루까지 걸고 용광로에 녹인다. 허수아비는 맞자마자 최대 체력만큼 회복하므로 한 방에 그 이상을 내야 하고, 썰 때마다 체력이 10배인 다음 허수아비가 나온다. 강화 실패와 파괴 확률, 때린 횟수로 오르는 레벨과 비급, 자동 베기. 검 강화 게임, 대장장이 게임, 방치형 성장 게임, sword forging and upgrade incremental game, one-hit training dummy.">
+<meta name="claude:search" content="검을 직접 두드려 만들고 강화해서 데미지 측정용 허수아비를 한 번에 써는 1인칭 3D 브라우저 게임. WASD로 걷고 점프하며, 모루에서 강화하고 벽 거치대에 검을 다섯 자루까지 걸고 용광로에 녹인다. 허수아비는 맞자마자 최대 체력만큼 회복하므로 한 방에 그 이상을 내야 하고, 썰 때마다 체력이 2배인 다음 허수아비가 나온다. 강화 실패와 파괴 확률, 때린 횟수로 오르는 레벨과 비급, 자동 베기. 검 강화 게임, 대장장이 게임, 방치형 성장 게임, sword forging and upgrade incremental game, one-hit training dummy.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&display=swap">
 <link rel="preload" href="fonts/SBAggroM.woff" as="font" type="font/woff" crossorigin>
@@ -16,7 +16,7 @@
 <div id="hud" hidden>
   <div id="cross" aria-hidden="true"></div>
   <div id="top">
-    <div id="tools"><button id="tMenu" type="button">메뉴</button><button id="tLook" type="button">살펴보기</button></div>
+    <div id="tools"><button id="tMenu" type="button">메뉴</button></div>
     <div id="foe">
       <p id="foeName"></p>
       <div id="hp" role="img" aria-label="허수아비 체력"><i id="hpLag"></i><i id="hpFill"></i><b id="hpText"></b></div>
@@ -37,7 +37,7 @@
   <ul id="keys" class="keys" hidden></ul>
   <div id="info" hidden></div>
   <div id="swing">
-    <div id="moves"><button id="bHit" class="pc" type="button" hidden></button><button id="bSpec" class="pc" type="button" hidden></button><button id="auto" type="button" data-key="KeyQ" aria-pressed="false" hidden></button><button id="toAnvil" type="button" data-key="KeyT" hidden></button></div>
+    <div id="moves"><button id="bHit" class="pc" type="button" hidden></button><button id="bSpec" class="pc" type="button" hidden></button><button id="auto" type="button" data-key="KeyQ" aria-pressed="false" hidden></button><button id="toAnvil" type="button" data-key="KeyT" hidden></button><button id="look" type="button" data-key="KeyR" hidden></button></div>
     <div id="acts" hidden></div>
   </div>
   <div id="stick" aria-hidden="true"><i></i></div>
@@ -46,8 +46,8 @@
 
 <aside id="panel" hidden aria-label="모루 메뉴">
   <nav role="tablist">
-    <button role="tab" id="tab-up" type="button" data-key="Digit1" data-do="tab" data-v="up"></button>
-    <button role="tab" id="tab-make" type="button" data-key="Digit2" data-do="tab" data-v="make"></button>
+    <button role="tab" id="tab-make" type="button" data-key="Digit1" data-do="tab" data-v="make"></button>
+    <button role="tab" id="tab-up" type="button" data-key="Digit2" data-do="tab" data-v="up"></button>
     <button id="leave" type="button" data-key="KeyE" data-do="leave"></button>
   </nav>
   <div id="body"></div>

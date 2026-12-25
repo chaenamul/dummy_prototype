@@ -13,22 +13,20 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
     assert(!r.kill && r.hp === 100 && r.dmg < 100, '누적 데미지로 베이면 안 된다');
   }
   assert.equal(s.stage, 1);
-  s.hand.lv = 4;
+  s.hand.lv = 8;
   const r = L.strike(s, false, () => 0.5);
   assert(r.kill && r.dmg >= r.hp && s.stage === 2);
-  for (let n = 1; n < L.LAST; n++) assert.equal(L.hpOf(n + 1), Number('1e' + (n + 2)));
+  for (let n = 1; n < L.LAST; n++) assert.equal(L.hpOf(n + 1), 2 * L.hpOf(n));
   s.hand.lv = 20;
   L.strike(s, false, () => 0.5);
   assert.equal(s.stage, 3, '아무리 세게 베어도 한 번에 하나');
   assert.equal(s.offer, null, '썰기만 해서는 비급이 나오지 않는다');
 }
 {
-  const cases = [[1, '1'], [9999, '9,999'], [1e4, '1만'], [34200, '3.42만'], [12345678, '1,234만'], [1e8, '1억'], [1e52, '1 항하사'], [1e68, '1 무량대수'], [1e72, '1만 무량대수']];
+  // 숫자 단위: 앞 세 자리와 알파벳 단위. T 다음은 aa, ab, … az, ba
+  const cases = [[0, '0'], [1, '1'], [999, '999'], [1000, '1K'], [1234, '1.23K'], [12345, '12.3K'], [999999, '999K'], [1e6, '1M'], [2.5e9, '2.5B'], [1e12, '1T'], [1e15, '1aa'], [7.378e21, '7.37ac'], [1e90, '1az'], [1e93, '1ba']];
   for (const [x, t] of cases) assert.equal(L.fmt(x), t);
-  const long = [[9999, '9,999'], [34200, '3만 4200'], [1e8, '1억'], [100009999, '1억'], [658213456, '6억 5821만'], [4.67e16, '4경 6700조'], [1.5e68, '1 무량대수 5000 불가사의'], [3.45e76, '3억 4500만 무량대수']];
-  for (const [x, t] of long) assert.equal(L.fmtLong(x), t);
-  for (let n = 1; n <= 134; n++) assert.equal(L.fmtLong(L.hpOf(n)).replace(/,/g, ''), L.fmt(L.hpOf(n)).replace(/,/g, ''));
-  for (let n = 1; n <= 134; n++) assert(/^1(0|00|,000)?( ?\D+)?$/.test(L.fmt(L.hpOf(n))), n + ': ' + L.fmt(L.hpOf(n)));
+  for (let n = 1; n <= L.LAST; n++) assert(/^\d{1,3}(\.\d{1,2})?([KMBT]|[a-z]{2})?$/.test(L.fmt(L.hpOf(n))), n + ': ' + L.fmt(L.hpOf(n)));
 }
 {
   // 강화 확률: +1부터 실패, +7부터 파괴, 합은 언제나 1, 안전 강화는 단계를 잃지 않는다
@@ -98,16 +96,20 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
   assert.equal(L.swords(s).length, 1); L.swapRack(s, 0); assert(!s.hand && s.rack[0]); L.swapRack(s, 0);
   s.hand.mat = 2; const g = s.gold; assert.equal(L.melt(s), Math.floor(L.matCost(2) * 0.3)); assert(!s.hand && s.gold > g); assert.equal(L.melt(s), 0);
   assert(L.craft(s, 0, 'long', five), '다 녹여도 다시 만들 수 있다');
+  // 재료는 순서대로: 앞 재료로 제작해 봐야 다음 재료를 쓸 수 있고, 녹여도 기록은 남는다
+  assert(L.canUse(s, 1) && !L.canUse(s, 2) && L.craft(s, 2, 'long', five) === null); assert(L.craft(s, 1, 'long', five)); L.melt(s); assert(L.canUse(s, 2) && !L.canUse(s, 3));
+  // 비급의 치명타 데미지는 다른 데미지 비급보다 조금만 높다
+  assert(near(L.critXOf(L.mods({ critx: 1 })), 3.25));
 }
 {
   // 첫 버전 저장본도 이어진다
   const old = { v: 1, gold: 5e9, stage: 12, swords: [1, 2, 3, 4, 5, 6].map((id) => ({ id, shape: 'long', mat: 1, q: 1, lv: id })), eq: 3, nextId: 7, perks: { power: 2, first: 1 }, offer: ['power', 'gold', 'crit'], stats: { swings: 9 }, opts: { auto: true, mute: true } };
   const s = L.revive(JSON.parse(JSON.stringify(old)));
-  assert(s.v === 7 && s.hand.id === 3 && s.hand.mat === 3 && s.rack.map((w) => w.id).join() === '1,2,4,5,6' && s.gold === 1 && s.taken === 3 && L.owed(s) === 0 && s.opts.mute && s.stats.swings === 9);
+  assert(s.v === 8 && s.hand.id === 3 && s.hand.mat === 3 && s.rack.map((w) => w.id).join() === '1,2,4,5,6' && s.gold === 1 && s.taken === 3 && L.owed(s) === 0 && s.opts.mute && s.stats.swings === 9);
   assert.deepEqual(L.revive(JSON.parse(JSON.stringify(s))), s);
   // 2판 저장본은 재료 이름이 그대로이고 공격력이 줄지 않는다
-  const NAMES = ['구리', '청동', '무쇠', '강철', '은'], was = [1, 5, 9, 13, 17];
-  NAMES.forEach((n, i) => { const w = L.revive({ v: 2, hand: { id: 1, shape: 'long', mat: i, q: 1, lv: 0 } }).hand; assert.equal(L.material(w.mat).name, n); assert(L.attack(w, L.mods({})) >= Number('1e' + was[i])); });
+  const NAMES = ['구리', '청동', '무쇠', '강철', '은'];
+  NAMES.forEach((n, i) => { const w = L.revive({ v: 2, hand: { id: 1, shape: 'long', mat: i, q: 1, lv: 0 } }).hand; assert.equal(L.material(w.mat).name, n); });
   assert.equal(L.revive({ v: 2, hand: { id: 1, shape: 'long', mat: 17, q: 1, lv: 0 } }).hand.mat, L.MATERIALS.length);
   // 3판까지의 골드와 레벨은 새 단위로 옮긴다: 레벨은 그대로, 골드는 때린 횟수로, 없어진 비급은 다시 고른다
   const v3 = L.revive({ v: 3, gold: 1e15, spent: 1e8, stage: 14, taken: 6, hand: { id: 1, shape: 'long', mat: 5, q: 1, lv: 3 }, perks: { perfect: 2, zone: 1, power: 3 }, offer: ['zone', 'power', 'gold'], stats: { perfects: 7 } });
@@ -117,6 +119,8 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
   assert(L.levelOf(v4.xp) === 8 && L.owed(v4) === 0 && v4.gold === 500 && v4.spent === 1000 && v4.hand.mat === 3);
   // 5판과 6판(필요한 경험치가 더 조금씩 늘던 때)도 레벨과 채운 만큼이 그대로다
   for (const [v, xp, part] of [[5, 165, 11 / 14], [6, 360, 30 / 38]]) { const o = L.revive({ v, xp, taken: 15, stage: 9 }); assert(L.levelOf(o.xp) === 16 && L.owed(o) === 0 && near((o.xp - L.needOf(16)) / (L.needOf(17) - L.needOf(16)), part)); }
+  // 7판(체력이 10배씩 오르던 때)의 가장 센 한 방은 같은 단계의 값으로 옮긴다
+  assert.equal(L.revive({ v: 7, stats: { top: 1e10 } }).stats.top, L.hpOf(9)); assert.equal(L.revive({ v: 8, stats: { top: 1e10 } }).stats.top, 1e10);
   assert(L.revive({ v: 2, gold: 1e30, stage: 5 }).gold <= 300 * L.hitGold(5));
   const bad = L.revive({ v: 2, gold: 'x', stage: 1e9, hand: { shape: '??' }, rack: 'no', offer: ['nope'] });
   assert(bad.gold === 0 && bad.stage === L.LAST && bad.hand === null && bad.rack.length === 5 && bad.offer === null);
@@ -145,7 +149,7 @@ function play(seed, skill, cap, farm) {
   L.craft(s, 0, 'long', scores());
   while (!s.ended && t < 8 * 3600) {
     const m = L.mods(s.perks), sw = s.hand;
-    let best = sw.mat; while (L.matCost(best + 1) <= s.gold) best++;
+    const best = L.matCost(s.known + 1) <= s.gold ? s.known + 1 : sw.mat;
     if (best > sw.mat) {
       walk(true); brk[sw.mat] = s.stats.breaks; tierAt[sw.mat] = t; lvAt[sw.mat] = sw.lv;
       if (!L.hasRoom(s)) { L.swapRack(s, 0); L.melt(s); }
@@ -153,7 +157,7 @@ function play(seed, skill, cap, farm) {
     }
     const c = L.enhCost(sw, m, false), o = L.enhOdds(sw, m);
     // 모루까지 걸어가는 값이 있으니 몇 번 두드릴 만큼 모아서 간다. 다음 재료가 더 약해질 만큼은 올리지 않는다
-    const top = Math.min(cap(sw.mat), Math.floor(Math.log2(L.attack({ ...sw, mat: sw.mat + 1 }, m) / L.attack(sw, m))));
+    const top = Math.min(cap(sw.mat), Math.floor(Math.log(L.attack({ ...sw, mat: sw.mat + 1 }, m) / L.attack(sw, m)) / Math.log(L.UP) + 1e-9));
     if (sw.lv < L.MAX_LV && sw.lv < top && s.gold >= c * (near ? 1 : 3)) {
       walk(true); const safe = o.brk >= 0.03 && s.gold >= c * L.safeRate(sw.lv) * 1.5;
       L.enhance(s, safe, R); t += 1; perks(); continue;

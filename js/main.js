@@ -264,10 +264,10 @@
     function land({ dmg, crit, tags }, i) {
       if (!dummy) return;
       const last = i === n - 1, before = sum; sum += dmg;
-      const ratio = (last ? r.dmg : sum) / r.hp, k = Math.min(1, Math.max(0, 1 + Math.log10(dmg / r.hp) / 3)), part = last ? 1 : 0.6;
+      const ratio = (last ? r.dmg : sum) / r.hp, k = Math.min(1, Math.max(0, 1 + Math.log2(dmg / r.hp) / 4)), part = last ? 1 : 0.6;
       at.copy(spot); fx.setFace(face); wob.q.setFromAxisAngle(camera.up, face);
       const side = n > 1 ? (i % 2 ? 0.44 : -0.44) : (Math.random() - 0.5) * 0.5, up = n > 1 ? 1.35 + (i % 4) * 0.3 : 1.52 + Math.random() * 0.22;
-      ui.number(L.fmtLong(dmg), [...tags, crit ? '치명타' : ''].filter(Boolean).join(' '), crit ? 'crit' : special ? 'special' : '', beside(face, side, up));
+      ui.number(L.fmt(dmg), [...tags, crit ? '치명타' : ''].filter(Boolean).join(' '), crit ? 'crit' : special ? 'special' : '', beside(face, side, up));
       ui.hpHit(sum, r.hp, before); world.measure(last || ratio < 1 ? ratio : 1, r.kill && last ? 1.1 : 0.5, i > 0);
       fx.chip(at, Math.round((8 + 22 * k) * (special ? 1.5 : 1) * part), dummy.chip, 1.4 + 1.6 * k, { x: (id === 'saber' && i % 2 ? 0.8 : -0.8) * way, y: 0.3 });
       fx.coin(at, coinsFor(last && r.kill ? r.gold : r.each));
@@ -299,7 +299,7 @@
   let split = -1;
   const splitPace = () => (split < 0 ? 1 : split < HUSH ? HUSH_PACE : HUSH_PACE + (1 - HUSH_PACE) * smooth(Math.min(1, (split - HUSH) / HUSH_OUT)));
   function cutDown(r, ratio, face, id) {
-    const sc = dummy.root.scale.x, y0 = Math.min(1.6, Math.max(0.95, at.y / sc)), n = (ratio >= 100 ? 3 : ratio >= 10 ? 2 : 1), planes = [], own = [];
+    const sc = dummy.root.scale.x, y0 = Math.min(1.6, Math.max(0.95, at.y / sc)), n = (ratio >= 5 ? 3 : ratio >= 2 ? 2 : 1), planes = [], own = [];
     CUTS[id].slice(0, id === 'saber' ? Math.max(Math.min(3, r.hits.length), n) : n).forEach(([a, low], i) => {
       const h = y0 - low, nn = new T.Vector3(Math.cos(a), Math.sin(a), 0).cross(new T.Vector3(0, 0.22, -1).normalize()).normalize();
       own.push(nn); planes.push({ n: nn.clone().applyAxisAngle(UP, face), d: nn.y * h });
@@ -389,10 +389,14 @@
   // 레벨이 오르면 비급을 고른다. 창을 그냥 닫으면 골드/레벨 창의 버튼으로 다시 연다
   // 자동 베기 중에는 창을 띄우지 않고 알리기만 한다. 고르고 나면 자동 베기가 이어진다
   let seenLv = 1;
-  function levelUp() { const lv = L.levelOf(S.xp); if (lv <= seenLv) return; seenLv = lv; after(0.7, () => { if (!auto) perks(); else if (!ui.isOpen()) { Snd.up(6); ui.call(`레벨 ${lv}`, '비급 고르기 K', 1300); } }); }
-  function perks() {
+  function levelUp() {
+    const lv = L.levelOf(S.xp), was = seenLv; if (lv <= was) return; seenLv = lv;
+    after(0.5, () => { if (ui.isOpen()) return; Snd.fanfare(); ui.call('레벨 업!', `레벨 ${was} → ${lv}${auto ? ', 비급 고르기 K' : ''}`, auto ? 1300 : 950); });
+    after(1.45, () => { if (!auto) perks(true); }); // 알림을 읽을 틈을 두고 비급 창을 띄운다. 썰었을 때는 다음 허수아비가 나오기 직전이다
+  }
+  function perks(told) { // told: 레벨 업 알림이 이미 소리를 냈다
     if (ui.isOpen() || craft || !L.nextOffer(S)) return;
-    Snd.fanfare(); freeMouse(); save();
+    if (told !== true) Snd.fanfare(); freeMouse(); save();
     const back = () => { if (!bench) grabMouse(); };
     ui.perkModal((id) => { L.takePerk(S, id); Snd.up(6); save(); refresh(); if (L.owed(S)) after(0.25, perks); else back(); }, back);
   }
@@ -484,7 +488,7 @@
 
   const PERFECT = 0.06, GOOD = 0.17; // 칸의 절반 폭(막대 길이가 1). 높은 재료는 여기서 더 좁아진다
   function startCraft(mat, shape) {
-    if (act !== 'idle' || !bench || craft || ui.isOpen() || !L.hasRoom(S) || S.gold < L.matCost(mat)) return;
+    if (act !== 'idle' || !bench || craft || ui.isOpen() || !L.hasRoom(S) || !L.canUse(S, mat) || S.gold < L.matCost(mat)) return;
     const form = Sword.FORM[shape];
     const base = Sword.bladeMaterial(mat), m = base.clone();
     const cold = m.color.clone(), rough = m.roughness, dark = new T.Color('#2a0d06');
@@ -703,6 +707,7 @@
   view.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return; e.preventDefault(); Snd.wake(); document.activeElement?.blur?.();
     if (craft) return craftHit();
+    if (bench) return leaveBench(); // 메뉴 밖을 누르면 닫힌다
     finger ??= { id: e.pointerId, x: e.clientX, y: e.clientY };
   });
   // 마우스는 두 버튼을 함께 누를 수 있어서 mousedown으로 받는다 (pointerdown은 첫 버튼에만 온다)
@@ -710,6 +715,7 @@
   view.addEventListener('mousedown', (e) => {
     const kind = BUTTON[e.button]; if (!kind || touchy) return; e.preventDefault(); Snd.wake(); document.activeElement?.blur?.();
     if (craft) { if (!e.button) craftHit(); return; }
+    if (bench) { if (!e.button) leaveBench(); return; } // 메뉴 밖을 누르면 닫힌다
     if (!locked && !bench) { const first = !engaged; grabMouse(); if (first) return; }
     press(kind);
   });
@@ -743,6 +749,7 @@
     const b = ui.hotkey(e.code);
     if (b) { e.preventDefault(); if (!e.repeat) b.click(); return; }
     if (ui.isOpen()) return;
+    if (bench && !craft && ui.slide(e.code)) { e.preventDefault(); return; }
     if (e.code === 'KeyR') { if (!e.repeat) toggleInspect(); return; }
     if (e.code === 'KeyE') { if (!e.repeat) shakeTree(); return; }
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && !bench && !craft) jump = true; return; }

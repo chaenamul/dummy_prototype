@@ -115,9 +115,9 @@ window.World = (function () {
     return t;
   }
 
-  // ── 계기판: 한 방이 최대 체력의 몇 분의 일인가. 큰 눈금 한 칸이 10배다 ──
-  const GA = [-2.2, 1.35], TENS = 2, REST = -2.45; // 바늘 각도: 1/100(10배씩 TENS칸) → 최대 체력, 쉴 때
-  const gaugeAngle = (ratio) => { if (!(ratio > 0)) return REST; const k = 1 + Math.log10(ratio) / TENS; return Math.max(-2.3, Math.min(2.3, GA[0] + (GA[1] - GA[0]) * k)); };
+  // ── 계기판: 한 방이 최대 체력의 몇 분의 일인가. 큰 눈금 한 칸이 2배다 ──
+  const GA = [-2.2, 1.35], TWOS = 4, REST = -2.45; // 바늘 각도: 1/16(2배씩 TWOS칸) → 최대 체력, 쉴 때
+  const gaugeAngle = (ratio) => { if (!(ratio > 0)) return REST; const k = 1 + Math.log2(ratio) / TWOS; return Math.max(-2.3, Math.min(2.3, GA[0] + (GA[1] - GA[0]) * k)); };
   function dialTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 512;
     const x = c.getContext('2d'), up = (a) => a - Math.PI / 2, font = (px) => { x.font = `500 ${px}px "SB Aggro", sans-serif`; };
@@ -125,12 +125,12 @@ window.World = (function () {
     x.fillStyle = '#fbfbf5'; x.beginPath(); x.arc(0, 0, 250, 0, 7); x.fill();
     x.lineWidth = 46; x.strokeStyle = '#e5482d'; x.beginPath(); x.arc(0, 0, 205, up(GA[1]), up(2.4)); x.stroke(); // 여기부터는 썰린다
     x.strokeStyle = '#172322';
-    for (let i = 0; i <= 9 * TENS; i++) {
-      const k = Math.floor(i / 9) + Math.log10(1 + (i % 9)), a = up(GA[0] + ((GA[1] - GA[0]) * k) / TENS), big = i % 9 === 0, r = big ? 178 : 205;
+    for (let i = 0; i <= 4 * TWOS; i++) {
+      const k = Math.floor(i / 4) + Math.log2(1 + (i % 4) / 4), a = up(GA[0] + ((GA[1] - GA[0]) * k) / TWOS), big = i % 4 === 0, r = big ? 178 : 205;
       x.lineWidth = big ? 9 : 3; x.beginPath(); x.moveTo(Math.cos(a) * 230, Math.sin(a) * 230); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); x.stroke();
     }
     x.fillStyle = '#172322'; x.textBaseline = 'middle'; font(46); x.textAlign = 'center';
-    [['1/100', -84, 70], ['1/10', -52, -116]].forEach(([t, px, py]) => x.fillText(t, px, py));
+    [['1/16', -90, 70], ['1/4', -52, -112]].forEach(([t, px, py]) => x.fillText(t, px, py));
     x.fillStyle = '#e5482d'; font(54); x.fillText('썰림', 100, 62);
     x.fillStyle = '#172322'; font(32); x.fillText('최대 체력 대비', 0, 178);
     const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
