@@ -4,6 +4,7 @@
   if (!window.THREE) return;
   const T = THREE, L = Logic, Snd = FX.Sound, $ = (id) => document.getElementById(id);
   const KEY = 'slaythedummy.save.v1';
+  const touchy = matchMedia('(pointer: coarse)').matches; document.body.classList.toggle('touch', touchy); // 모바일 화면인가
 
   let world;
   try { world = World.create($('view')); } catch (e) { $('bootMsg').textContent = '이 브라우저에서는 3D(WebGL)를 쓸 수 없습니다.'; console.error(e); return; }
@@ -21,7 +22,7 @@
   const queue = [];
   const after = (t, fn) => queue.push({ t, fn });
 
-  const ui = UI.create(world, { craft: startCraft, enhance: doEnhance, use, leave: leaveBench, strike: craftHit, quit: quitCraft, auto: toggleAuto, anvil: toAnvil, mute: toggleMute, pause, inspect: toggleInspect, perks });
+  const ui = UI.create(world, { craft: startCraft, enhance: doEnhance, use, leave: leaveBench, strike: craftHit, quit: quitCraft, auto: toggleAuto, mute: toggleMute, option, pause, menu: openMenu, inspect: toggleInspect, skills, learn, wipe, go, hold, scrap });
   const player = Player.create(world.solid, Snd.step, () => Snd.step(2.4));
   function refresh() { ui.refresh(); hangRack(); mark(); touch(); }
 
@@ -36,7 +37,6 @@
     if (k === swordKey) return; swordKey = k;
     if (sword) { hand.remove(sword); Sword.dispose(sword); sword = null; }
     if (sw) { sword = Sword.build(sw); sword.scale.setScalar(sw.shape === 'great' ? 0.6 : sw.shape === 'dagger' ? 0.78 : 0.66); hand.add(sword); sword.traverse(ahead); }
-    $('tSpec').hidden = !sw || !L.SHAPE[sw.shape].sp;
   }
   // 자세: 손잡이 자리, 칼끝이 향하는 쪽, 날이 향하는 쪽 (x 오른쪽, y 위, -z 앞)
   const X = new T.Vector3(), Y = new T.Vector3(), Z = new T.Vector3(), basisM = new T.Matrix4();
@@ -70,29 +70,19 @@
   const topOf = (arc) => { sweep(arc, 0); return { p: hand.position.clone(), q: hand.quaternion.clone() }; };
   POSE.left = topOf('back'); POSE.over = topOf('down');
   Object.assign(POSE, {
-    // 역수: 주먹 아래로 칼날이 나오게 돌려 잡고 높이 들었다가 내지른다
-    turn: pose([0.36, 0.06, -0.8], [-0.3, -0.5, -0.81], [-0.1, 0.85, -0.5]), stab: pose([0.17, 0.09, -0.9], [-0.3, -0.34, -0.9], [-0.1, 0.92, -0.32]), stabIn: pose([0.15, 0.06, -1.02], [-0.3, -0.3, -0.92], [-0.1, 0.93, -0.28]),
     aim: pose([0.44, -0.2, -0.62], [-0.2, 0.09, -0.98], [0, -1, -0.09]), thrust: pose([0.2, -0.2, -0.92], [-0.17, 0.16, -1], [0, -1, -0.16]), thrustIn: pose([0.17, -0.17, -1.08], [-0.15, 0.13, -1], [0, -1, -0.13]),
   });
   const toward = (b, k) => { hand.position.lerp(b.p, k); hand.quaternion.slerp(b.q, k); };
   let chain = 0; // 이어서 때리는 중이면 1: 거둘 때 쉬는 자세가 아니라 다음 칼을 시작할 자세로 간다
   function recover(k, dip = 0.12, next = POSE.raise) { const m = smooth(k); toward(POSE.rest, m * (1 - chain)); if (chain) toward(next, m * chain); hand.position.y -= dip * (1 - chain) * Math.sin(m * Math.PI); }
   const MOVE = {
-    // 일반 공격: 오른쪽 위에서 왼쪽 아래로 벤다. 이어서 때리면 다음 칼은 왼쪽 위에서 오른쪽 아래로, 좌우로 오간다(back)
-    // 무거운 칼은 천천히 치켜들어 잠깐 버티다가, 느리게 움직이기 시작해 점점 빨라진다
+    // 베기(장검, 단검): 오른쪽 위에서 왼쪽 아래로 벤다. 이어서 때리면 다음 칼은 왼쪽 위에서 오른쪽 아래로, 좌우로 오간다(back)
     slash(t, { time, hit }, back) {
-      const heavy = time > 1, D = heavy ? 0.3 : Math.min(0.24, hit * 1.1), a = hit - D * (heavy ? 0.62 : 0.5), b = a + D, top = back ? POSE.left : POSE.raise, out = heavy ? (back ? -0.05 : 0.05) : 0;
-      if (t < a) { const u = t / a; mix(from, top, heavy ? smooth(Math.min(1, u * 1.25)) : ease(u)); hand.position.x += out * u * u; hand.position.y += Math.abs(out) * (u * u - 0.8 * Math.sin(Math.PI * u)); return; }
-      const p = part(t, a, b), k = smooth(heavy ? Math.pow(p, 1.35) : p), left = 1 - smooth(Math.min(1, p * 2.5)); sweep(back ? 'back' : 'fall', k);
+      const D = Math.min(0.24, hit * 1.1), a = hit - D * 0.5, b = a + D;
+      if (t < a) return mix(from, back ? POSE.left : POSE.raise, ease(t / a));
+      const k = smooth(part(t, a, b)); sweep(back ? 'back' : 'fall', k);
       if (!back && k < 0.4) { endQ.copy(hand.quaternion); hand.quaternion.slerpQuaternions(POSE.raise.q, endQ, smooth(k / 0.4)); }
-      hand.position.x += out * left; hand.position.y += Math.abs(out) * left;
       if (t > b) recover(part(t, b + D * 0.1, time), 0.12, back ? POSE.raise : POSE.left);
-    },
-    // 역수 찌르기: 단검을 거꾸로 돌려 잡고 내리꽂는다
-    dagger(t, { time, hit }) {
-      if (t < hit - 0.1) return mix(from, POSE.turn, smooth(part(t, 0, hit - 0.12)));
-      if (t < hit) return mix(POSE.turn, POSE.stab, Math.pow(part(t, hit - 0.08, hit), 1.6));
-      mix(POSE.stab, POSE.stabIn, ease((t - hit) / 0.07)); if (t > hit + 0.16) recover(part(t, hit + 0.16, time), 0.05);
     },
     // 연속 베기: 눈 깜짝할 새 좌우로 번갈아 긋고, 칼을 멈춘 채 기다렸다가 거둔다
     saber(t, { time, hit, hits, step }) {
@@ -163,11 +153,12 @@
   let dummy = null, pieces = [];
   const heap = new T.Group(); scene.add(heap); // 잘린 조각들. 벤 사람 쪽을 앞으로 삼는다
   const wob = { x: 0, z: 0, vx: 0, vz: 0, y: 0, vy: 0, drop: false, q: new T.Quaternion(), r: new T.Quaternion() };
+  let traits = [], peek = null; // traits: 지금 서 있는 허수아비의 특성, peek: 모바일에서 눌러 본 아이콘과 닫힐 때
   function spawn(drop) {
     if (dummy) { scene.remove(dummy.root); Dummy.dispose(dummy.root); }
     dummy = Dummy.make(S.stage); scene.add(dummy.root);
     Object.assign(wob, { x: 0, z: 0, vx: 0, vz: 0, y: drop ? 4.2 : 0, vy: 0, drop });
-    dummy.root.position.y = wob.y; ui.foe();
+    dummy.root.position.y = wob.y; ui.foe(); traits = L.traitsOf(S); world.setTraits(traits); peek = null;
     world.setTier(L.dummyTier(S.stage), !drop); world.tie(!drop);
   }
   function clearPieces() { for (const p of pieces) { heap.remove(p.g); Dummy.dispose(p.g); } pieces = []; }
@@ -179,42 +170,39 @@
   const idle = () => { setAct('idle'); grab(); };
 
   // 누르고 있으면 계속 공격한다. 동작 중에 누른 것은 잠깐 기억했다가 끝나자마자 이어 간다
-  const down = { normal: false, special: false }; let queued = null, queuedT = 0, hit = null, stroke = { t: -9, back: true }; // hit: 지금 하고 있는 공격, stroke: 막 끝난 일반 공격
+  let down = false, queued = false, queuedT = 0, hit = null, stroke = { t: -9, back: true }; // hit: 지금 하고 있는 공격, stroke: 막 끝난 베기
   // 동작이 어디까지 갔는가. 공격 속도만큼 빨리 흐르고, steady인 공격은 맞은 뒤부터 원래 빠르기로 흐른다
   const progress = (h) => (h.mv.steady && actT > h.mv.hit * h.k ? h.mv.hit + actT - h.mv.hit * h.k : actT / h.k);
   // 연속 베기: 다 긋고 조금 지날 때까지 걷지도 돌아보지도 떨어지지도 않는다. 검흔이 터지기 전에 풀린다
   const rooted = () => act === 'swing' && hit.root && progress(hit) < hit.mv.hit - hit.mv.free;
-  function press(kind = 'normal') {
-    if (ui.isOpen() || craft || bench) return;
+  function press() {
+    if (ui.isOpen() || craft || bench || store) return;
     if (!L.held(S)) return ui.call('검이 필요합니다.', '', 900);
-    if (kind === 'special' && !shapeNow().sp) return;
-    down[kind] = true; queued = kind; queuedT = 0.3;
+    down = queued = true; queuedT = 0.3;
   }
-  function release(kind = 'normal') { down[kind] = false; }
-  const letDown = () => { down.normal = down.special = false; queued = null; };
+  function release() { down = false; }
+  const letDown = () => { down = queued = false; };
   function nextAttack(dt) {
-    if (queued && (queuedT -= dt) <= 0) queued = null;
-    if (!(act === 'idle' || act === 'return' || (act === 'inspect' && queued)) || player.moving || bench || craft || ui.isOpen() || !L.held(S)) return;
+    if (queued && (queuedT -= dt) <= 0) queued = false;
+    if (!(act === 'idle' || act === 'return' || (act === 'inspect' && queued)) || player.moving || bench || store || craft || ui.isOpen() || !L.held(S)) return;
     // 이어 때리기와 자동 베기는 허수아비가 썰려도 끊기지 않는다. 새 허수아비가 설 때까지는 허공을 벤다
-    const sp = shapeNow().sp, kind = queued || (down.special && sp ? 'special' : down.normal || auto ? 'normal' : null);
-    if (kind) swing(kind === 'special' && sp ? 'special' : 'normal');
+    if (queued || down || auto) swing();
   }
-  function swing(kind) {
-    const sw = L.held(S), sh = shapeNow(), special = kind === 'special', mv = special ? L.moveOf(sw, L.mods(S.perks)) : sh, id = special ? sh.id : 'slash', heavy = sh.id === 'great';
+  function swing() {
+    const sw = L.held(S), m = L.mods(S.skills), sh = shapeNow(), mv = L.moveOf(sw, m), id = MOVE[sh.id] ? sh.id : 'slash', heavy = id === 'great';
     const color = Sword.glowColor(sw.lv) || L.material(sw.mat).glow || '#fff3d0', big = heavy ? 1.2 : sh.id === 'dagger' ? 0.8 : 1, on = [];
     const whoosh = (t, angle, side = 1) => { if (heavy) on.push([Math.max(0, t - 0.14), () => Snd.swing('great')]); on.push([t, () => { if (!heavy) Snd.swing(sh.id); fx.swoosh(angle, color, big, side); }]); };
-    queued = null; grab(); setAct('swing'); hit = { id, mv, special, k: L.mods(S.perks).time, on, lock: null, root: id === 'saber', back: id === 'slash' && time - stroke.t < 0.3 && !stroke.back };
+    queued = false; grab(); setAct('swing'); hit = { id, mv, k: L.timeOf(sw, m), on, lock: null, root: id === 'saber', back: id === 'slash' && time - stroke.t < 0.3 && !stroke.back };
     if (hit.root) player.stop();
     if (id === 'slash') whoosh(Math.max(0, mv.hit - 0.06), CUT, hit.back ? -1 : 1);
     if (id === 'saber') for (let i = 0; i < mv.hits; i++) { whoosh(0.07 + i * mv.step, CUT, i % 2 ? -1 : 1); on.push([0.1 + i * mv.step, () => scar(i, color)]); }
     if (id === 'great') whoosh(mv.hit - 0.13, Math.PI / 2);
-    if (id === 'dagger') on.push([0, () => Snd.whirl()], [mv.hit - 0.07, () => Snd.swing()]);
     if (id === 'rapier') on.push([mv.hit - 0.07, () => Snd.swing('rapier')]);
     on.push([mv.hit, () => impact(hit)]);
   }
   // 하고 있는 공격의 자세를 잡고, 때가 된 일을 차례로 한다
   function playSwing(dt) {
-    const h = hit, t = progress(h); chain += ((!h.special && ((down.normal && !down.special) || auto || queued === 'normal') ? 1 : 0) - chain) * (1 - Math.exp(-dt * 20));
+    const h = hit, t = progress(h); chain += ((h.id === 'slash' && (down || auto || queued) ? 1 : 0) - chain) * (1 - Math.exp(-dt * 20));
     MOVE[h.id](Math.min(t, h.mv.time), h.mv, h.back); while (h.on.length && t >= h.on[0][0]) h.on.shift()[1]();
     if (t >= h.mv.time) { if (h.id === 'slash') stroke = { t: time, back: h.back }; idle(); }
   }
@@ -227,7 +215,7 @@
   }
 
   // ── 조준: 사거리 안에서 조준점이 닿은 것 ──
-  const at = new T.Vector3(), scr = new T.Vector3(), aim = { foe: false, use: null }; // use: 'anvil', 'furnace', 거치대 칸 번호
+  const at = new T.Vector3(), scr = new T.Vector3(), aim = { foe: false, use: null, trait: -1 }; // trait: 계기판의 몇 번째 특성 아이콘, use: 'anvil', 'furnace', 거치대 칸 번호
   const A = world.anvil, FIRE = world.furnace, { anvil: ANVIL, furnace: FURNACE, rack: RACK } = world.reachable, slotY = world.slots.map(({ g }) => g.getWorldPosition(new T.Vector3()).y);
   // 대장간 쪽 시선: 대장간 안쪽 좌표로 옮긴다. 방향도 같은 비율로 줄어서 닿는 거리는 그대로 나온다
   const inner = { o: new T.Vector3(), d: new T.Vector3() }, lookIn = ({ o, d }) => { world.hut.worldToLocal(inner.d.copy(o).add(d)); world.hut.worldToLocal(inner.o.copy(o)); inner.d.sub(inner.o); };
@@ -240,6 +228,15 @@
     lookIn({ o, d }); const near = (b, reach) => { const v = player.hit(b, inner); return v < reach ? v : Infinity; }, a = near(ANVIL, 2.7), f = S.hand ? near(FURNACE, 2.6) : Infinity, r = near(RACK, 3), m = Math.min(a, f, r);
     aim.use = m === Infinity ? null : m === a ? 'anvil' : m === f ? 'furnace' : 0;
     if (aim.use === 0) { const y = o.y + d.y * r; aim.use = slotY.reduce((b, v, i) => (Math.abs(v + 0.06 - y) < Math.abs(slotY[b] + 0.06 - y) ? i : b), 0); }
+    aim.trait = aim.foe || aim.use !== null ? -1 : traitAt({ o, d });
+  }
+  // 계기판에 걸린 특성 아이콘 가운데 이 시선이 닿는 것. 거리는 따지지 않는다
+  function traitAt({ o, d }) { world.plate.worldToLocal(inner.d.copy(o).add(d)); world.plate.worldToLocal(inner.o.copy(o)); inner.d.sub(inner.o); return world.plate.visible ? world.tiles.findIndex((t) => player.hit(t.box, inner) < Infinity) : -1; }
+  const tap = new T.Raycaster(), tapAt = (e) => { tap.setFromCamera({ x: (e.clientX / world.view.w) * 2 - 1, y: 1 - (e.clientY / world.view.h) * 2 }, camera); return traitAt({ o: tap.ray.origin, d: tap.ray.direction }); };
+  const iconAt = new T.Vector3();
+  function showTrait() {
+    if (peek && (time > peek.till || !traits[peek.i])) peek = null;
+    const i = peek ? peek.i : aim.trait, on = traits[i] && looking() && !paused; ui.trait(on ? traits[i] : null, on && toScreen(world.tiles[i].mesh.getWorldPosition(iconAt)));
   }
   // 숫자는 허수아비 곁의 한 점에 매달린다. 시점이 돌면 화면에서 따라 움직인다
   const beside = (face, side, y) => new T.Vector3(Math.cos(face) * side, y * (1 + L.dummyRank(ui.shown()) * 0.045), -Math.sin(face) * side);
@@ -248,17 +245,17 @@
   const coinsFor = (gold) => Math.round(Math.min(20, gold <= 4 ? gold : 4 + Math.log(gold / 4) / Math.log(1.5)));
   let healT = -9;
 
-  function impact({ id, mv, special, k: speed, lock, back }) {
-    const way = back ? -1 : 1; // 왼쪽에서 베면 파편도 허수아비도 오른쪽으로 쏠린다
+  function impact({ id, mv, k: speed, lock, back }) {
+    const big = id !== 'slash', way = back ? -1 : 1; // 왼쪽에서 베면 파편도 허수아비도 오른쪽으로 쏠린다
     if (lock) at.copy(lock.at); else takeAim();
     if (!dummy || wob.drop || !(id === 'saber' ? lock : aim.foe)) {
       if (id === 'great') { fx.shake(0.4); Snd.land(); }
       if (dummy && !wob.drop && !auto) { const { o, d } = player.ray(); ui.number('빗나감', '', 'weak', o.clone().addScaledVector(d, 2.5)); }
       return;
     }
-    const face = lock ? lock.face : Math.atan2(player.P.x, player.P.z), r = L.strike(S, special), n = r.hits.length, beat = mv.time * speed, spot = at.clone();
+    const face = lock ? lock.face : Math.atan2(player.P.x, player.P.z), r = L.strike(S), n = r.hits.length, beat = mv.time * speed, spot = at.clone();
     const weigh = { great: 1.7, dagger: 0.6, rapier: 0.75 }[L.held(S).shape] || 1; // 무거운 칼일수록 화면이 크게 울리고 오래 멈칫한다
-    levelUp(); let sum = 0;
+    let sum = 0; world.foiled(r.by);
     // 한 타씩 차례로 터뜨린다. 연속 베기가 아니면 한 타뿐이다
     r.hits.forEach((h, i) => (i ? after(i * L.BURST, () => land(h, i)) : land(h, 0)));
     function land({ dmg, crit, tags }, i) {
@@ -267,33 +264,33 @@
       const ratio = (last ? r.dmg : sum) / r.hp, k = Math.min(1, Math.max(0, 1 + Math.log2(dmg / r.hp) / 4)), part = last ? 1 : 0.6;
       at.copy(spot); fx.setFace(face); wob.q.setFromAxisAngle(camera.up, face);
       const side = n > 1 ? (i % 2 ? 0.44 : -0.44) : (Math.random() - 0.5) * 0.5, up = n > 1 ? 1.35 + (i % 4) * 0.3 : 1.52 + Math.random() * 0.22;
-      ui.number(L.fmt(dmg), [...tags, crit ? '치명타' : ''].filter(Boolean).join(' '), crit ? 'crit' : special ? 'special' : '', beside(face, side, up));
+      ui.number(L.fmt(dmg), [...tags, crit ? '치명타' : ''].filter(Boolean).join(' '), crit ? 'crit' : '', beside(face, side, up));
       ui.hpHit(sum, r.hp, before); world.measure(last || ratio < 1 ? ratio : 1, r.kill && last ? 1.1 : 0.5, i > 0);
-      fx.chip(at, Math.round((8 + 22 * k) * (special ? 1.5 : 1) * part), dummy.chip, 1.4 + 1.6 * k, { x: (id === 'saber' && i % 2 ? 0.8 : -0.8) * way, y: 0.3 });
-      fx.coin(at, coinsFor(last && r.kill ? r.gold : r.each));
+      fx.chip(at, Math.round((8 + 22 * k) * (big ? 1.5 : 1) * part), dummy.chip, 1.4 + 1.6 * k, { x: (id === 'saber' && i % 2 ? 0.8 : -0.8) * way, y: 0.3 });
+      fx.coin(at, coinsFor(last && r.kill ? r.gold : r.hits[i].gold));
       if (dummy.metal || crit) fx.sparks(at, 16, crit ? '#ff6a3a' : '#ffd08a', 3.4);
-      fx.shake(((0.12 + 0.3 * k) * weigh + (crit ? 0.2 : 0) + (special ? 0.15 : 0)) * part);
-      Snd.hit(k, dummy.metal && !special); if (crit) Snd.crit();
+      fx.shake(((0.12 + 0.3 * k) * weigh + (crit ? 0.2 : 0) + (big ? 0.15 : 0)) * part);
+      Snd.hit(k, dummy.metal && !big); if (crit) Snd.crit();
       if (id === 'saber') { fx.scarBurst(i); fx.sparks(at, 22, '#fff1c4', 4.4); }
-      if (id === 'dagger' || id === 'rapier') { fx.pierce(at, id === 'rapier' ? 1.3 : 0.9); }
+      if (id === 'rapier') fx.pierce(at, 1.3);
       if (id === 'great') { Snd.land(); fx.shake(0.5); fx.smoke(new T.Vector3(0, 0.1, 0.35).applyAxisAngle(camera.up, face), 12, '#d9bd92', 1.8, 0.5); }
-      if ((r.kill && last) || (special && id !== 'great' && i === 0)) Snd.shing();
+      if ((r.kill && last) || (big && id !== 'great' && i === 0)) Snd.shing();
       if (r.kill && last) return cutDown(r, ratio, face, back ? 'back' : id);
       wob.vz += (2.2 + 5 * k) * way * (i % 2 ? -1 : 1); wob.vx -= (1.6 + 3 * k) * part;
       // 맞는 순간 잠깐 멈칫한다. 연속 베기는 타마다 끊겨 보이므로 멈추지 않는다
-      if (n === 1) slow = 0.05, slowT = special ? 0.09 : (0.035 + 0.05 * k) * weigh * Math.min(1, beat / 0.5);
+      if (n === 1) slow = 0.05, slowT = big ? 0.09 : (0.035 + 0.05 * k) * weigh * Math.min(1, beat / 0.5);
       if (last) heal();
     }
     // 마지막 타를 맞은 직후 최대 체력만큼 회복. 다음 공격보다 언제나 먼저 끝난다
     function heal() { after(Math.min(0.3, beat * 0.4), () => {
-      ui.hpHeal(); if (time - healT < 0.6) return; healT = time;
-      Snd.heal(); ui.number(`+${L.fmt(r.hp)}`, '', 'heal', beside(face, 0.72, 1.12)); fx.sparks(new T.Vector3(0, 0.9, 0.1), 10, '#58e0a0', 1.1, { g: -1.6, drag: 2 });
+      ui.hpHeal(); ui.number(`+${L.fmt(r.hp)}`, '', 'heal', beside(face, 0.72, 1.12)); // 숫자는 회복할 때마다 뜬다
+      if (time - healT < 0.6) return; healT = time; Snd.heal(); fx.sparks(new T.Vector3(0, 0.9, 0.1), 10, '#58e0a0', 1.1, { g: -1.6, drag: 2 });
     }); }
     refresh();
   }
 
   // 어떻게 때렸는가에 따라 갈라지는 면이 다르다: [기운 각도, 맞은 곳에서 얼마나 아래인가]. 데미지가 넘칠수록 뒤의 면까지 쓴다
-  const CUTS = { slash: [[CUT, 0], [-0.5, 0.2], [0.06, 0.46]], back: [[-CUT, 0], [0.5, 0.2], [-0.06, 0.46]], dagger: [[0.3, 0], [-0.5, 0.2], [0.06, 0.46]], rapier: [[0.06, 0], [CUT, 0.16], [-0.5, 0.4]], saber: [[CUT, 0], [Math.PI - CUT, 0], [0.06, 0.4]], great: [[Math.PI / 2, 0]] };
+  const CUTS = { slash: [[CUT, 0], [-0.5, 0.2], [0.06, 0.46]], back: [[-CUT, 0], [0.5, 0.2], [-0.06, 0.46]], rapier: [[0.06, 0], [CUT, 0.16], [-0.5, 0.4]], saber: [[CUT, 0], [Math.PI - CUT, 0], [0.06, 0.4]], great: [[Math.PI / 2, 0]] };
   // 썰리는 순간: 게임 전체가 HUSH초 동안 느리게 흐르다가 금세 돌아온다. split은 썰린 뒤 실제로 지난 시간, 평소에는 -1
   const HUSH = 0.5, HUSH_PACE = 0.3, HUSH_OUT = 0.15;
   let split = -1;
@@ -313,28 +310,26 @@
     });
     scene.remove(dummy.root); Dummy.dispose(dummy.root); const chipCol = dummy.chip, metal = dummy.metal; dummy = null; world.tie(false);
     Snd.kill(); split = 0; slow = 1; slowT = 0; fx.shake(0.55);
-    ui.call('썰었다!', `+${L.fmt(r.gold)} 골드`, 2000); refresh();
+    ui.call('썰었다!', `+${L.fmt(r.gold)} 골드, DP +${r.dp}`, 2000); refresh();
     after(0.05, () => { const p = new T.Vector3(0, 1.3, 0.2).applyAxisAngle(UP, face); fx.chip(p, 60, chipCol, 2.8, { x: -0.4, y: 0.8 }); fx.coin(p, 6 + 2 * coinsFor(r.each), 1.25); fx.sparks(p, 40, metal ? '#ffb35c' : '#ffe9a8', 4.2); fx.shake(0.4); });
     save();
     after(1.5, () => {
-      const next = () => { spawn(true); refresh(); ui.call(`체력 ${L.fmt(L.hpOf(S.stage))}`, L.dummyName(S.stage), 1500); news(); };
+      const next = () => { spawn(true); refresh(); ui.call(`체력 ${L.fmt(L.foeHp(S))}`, L.dummyName(S.stage) + (traits.length ? `, 특성 ${traits.length}개` : ''), 1500); news(); };
       if (r.goal) { Snd.fanfare(); freeMouse(); ui.endModal(() => { next(); grabMouse(); }); } else next();
     });
   }
   function news() {
-    const s = L.SHAPES.find((x) => x.unlock === S.stage && x.unlock > 1);
-    if (s) after(1.6, () => ui.call(`새 도안 해금, ${s.name}`, `우클릭 ${s.sp.name}`, 2200));
-    else if (S.stage === AUTO_FROM) after(1.6, () => ui.call('자동 베기 해금', '', 1900));
+    if (touchy && S.stage === AUTO_FROM) after(1.6, () => ui.call('자동 베기 해금', '', 1900));
   }
 
   // ── 자동 베기: 허수아비 앞 정해진 자리로 가서 계속 벤다 ──
   const AUTO_FROM = 3, POST = { x: world.center[0], z: world.center[1], yaw: -0.028, pitch: -0.107 }; // 마당 가운데. 여기서 시작하고 자동 베기도 여기서 한다
   function toggleAuto() {
-    if (craft || ui.isOpen() || rooted()) return;
-    if (auto) return stopAuto();
+    if (!touchy || craft || ui.isOpen()) return; // PC에는 자동 베기가 없다
+    if (auto) return stopAuto(); if (rooted()) return;
     if (S.stage < AUTO_FROM) return;
     if (!L.held(S)) return ui.call('검이 필요합니다.', '', 900);
-    if (bench) leaveBench();
+    if (bench || store) leave();
     Snd.click();
     auto = true; player.travel(POST, 0.6); ui.auto(true);
   }
@@ -342,12 +337,12 @@
 
   // ── 상호작용: 모루, 용광로, 거치대 ──
   let meltSure = 0; // 켜져 있을 때 한 번 더 누르면 녹인다. 누를 때마다 번호가 바뀐다
-  // 디버깅용: 감나무를 조준하고 E를 누르면 지금 단계의 허수아비를 1,000번 때린 만큼 골드가 들어온다. 화면에는 아무 안내도 띄우지 않는다
+  // 디버깅용: 감나무를 조준하고 F를 누르면 지금 단계의 허수아비를 1,000번 때린 만큼 골드가, 그리고 DP 3이 들어온다. 화면에는 아무 안내도 띄우지 않는다
   const [TX, TZ] = world.tree, TREE = [[TX - 0.35, 0, TZ - 0.35, TX + 0.35, 2.1, TZ + 0.35], [TX - 2, 1.9, TZ - 2, TX + 2, 4, TZ + 2]];
   function shakeTree() {
     if (bench || craft || ui.isOpen() || aim.foe || aim.use !== null) return;
     player.ray(); if (TREE.every((b) => player.hit(b) === Infinity)) return;
-    S.gold = Math.min(L.CAP, S.gold + 1000 * L.hitGold(S.stage)); Snd.pour(20); refresh(); save();
+    S.gold = Math.min(L.CAP, S.gold + 1000 * L.hitGold(S.stage)); S.dp += 3; Snd.pour(20); refresh(); save();
   }
   function use() {
     if (bench) return leaveBench();
@@ -363,54 +358,76 @@
     if (!S.hand || (act !== 'idle' && act !== 'inspect') || !sure()) return;
     grab(); setAct('melt');
     after(0.34, () => {
-      const v = L.melt(S); if (auto) stopAuto(); wield(); hand.position.copy(POSE.away.p); idle(); Snd.melt(); if (v) Snd.pour(12); world.flare(); fx.shake(0.15);
-      fx.sparks(FIRE, 60, '#ffb347', 2.6, { size: 0.8, up: 1.2 }); fx.smoke(FIRE, 5, '#5c5650', 0.5, 0.35); ui.call('녹였다', v ? `+${L.fmt(v)} 골드` : '', 1300); refresh(); save();
+      const v = L.melt(S); if (auto) stopAuto(); wield(); hand.position.copy(POSE.away.p); idle(); molten(v, '녹였다');
     });
+  }
+  function molten(v, word) {
+    Snd.melt(); if (v) Snd.pour(12); world.flare(); fx.shake(0.15);
+    fx.sparks(FIRE, 60, '#ffb347', 2.6, { size: 0.8, up: 1.2 }); fx.smoke(FIRE, 5, '#5c5650', 0.5, 0.35); ui.call(word, v ? `+${L.fmt(v)} 골드` : '', 1300); refresh(); save();
   }
 
   // ── 모루 앞 ──
   let bench = false;
   const BENCH = { x: by(0, 0, 1.32).x, z: by(0, 0, 1.32).z, yaw: world.turn, pitch: -0.53 };
-  function enterBench() {
+  function enterBench(tab) {
     if (auto) stopAuto();
-    bench = true; letDown(); grab(); setAct('return'); blend(0.5); player.place(BENCH); freeMouse(); Snd.click();
-    $('panel').hidden = false; ui.show(S.hand ? 'up' : 'make'); layBlade(); mark(); layout();
+    bench = true; store = false; letDown(); grab(); setAct('return'); blend(0.5); player.place(BENCH); freeMouse(); Snd.click();
+    $('panel').hidden = false; ui.show(tab || (S.hand ? 'up' : 'make')); layBlade(); mark(); layout();
   }
-  // 어디에 있든 모루 앞으로 가서 메뉴를 연다. 터지지 않은 검흔이 남았거나 검을 녹이는 중이면 끝나자마자 간다
+  const tied = () => act === 'melt' || act === 'enhance' || (act === 'swing' && hit.root && progress(hit) < hit.mv.hit); // 자리를 뜰 수 없는 동안: 녹이는 중, 두드리는 중, 터지지 않은 검흔이 남은 동안
+  // 어디에 있든 모루 앞으로 가서 메뉴를 연다. 자리를 뜰 수 없으면 끝나자마자 간다
   function toAnvil() {
     if (bench || craft || ui.isOpen()) return;
-    if (act === 'melt' || (act === 'swing' && hit.root && progress(hit) < hit.mv.hit)) return after(0.05, toAnvil);
+    if (tied()) return after(0.05, toAnvil);
     enterBench();
   }
   function leaveBench() {
     if (!bench || craft || act === 'enhance') return;
-    bench = false; blend(0.35); $('panel').hidden = true; ui.panel(); layBlade(); mark(); layout(); grabMouse(); hand.position.copy(POSE.away.p); grab(); setAct('return'); save();
+    bench = false; blend(0.35); if (touchy) toFoe(); $('panel').hidden = true; ui.panel(); layBlade(); mark(); layout(); grabMouse(); hand.position.copy(POSE.away.p); grab(); setAct('return'); save();
   }
-  // 레벨이 오르면 비급을 고른다. 창을 그냥 닫으면 골드/레벨 창의 버튼으로 다시 연다
-  // 자동 베기 중에는 창을 띄우지 않고 알리기만 한다. 고르고 나면 자동 베기가 이어진다
-  let seenLv = 1;
-  function levelUp() {
-    const lv = L.levelOf(S.xp), was = seenLv; if (lv <= was) return; seenLv = lv;
-    after(0.5, () => { if (ui.isOpen()) return; Snd.fanfare(); ui.call('레벨 업!', `레벨 ${was} → ${lv}${auto ? ', 비급 고르기 K' : ''}`, auto ? 1300 : 950); });
-    after(1.45, () => { if (!auto) perks(true); }); // 알림을 읽을 틈을 두고 비급 창을 띄운다. 썰었을 때는 다음 허수아비가 나오기 직전이다
+
+  // ── 모바일: 걸어 다니지 않는다. 내비게이션 바를 누르면 그 메뉴를 쓰는 자리로 가고, 메뉴를 닫으면 허수아비 앞으로 돌아온다 ──
+  let store = false; // 무기 창을 열고 거치대 앞에 서 있는가
+  const inHut = (x, z, tx, ty, tz, p = world.hut.localToWorld(new T.Vector3(x, 0, z)), q = world.hut.localToWorld(new T.Vector3(tx, ty, tz)).sub(p)) => ({ x: p.x, z: p.z, yaw: Math.atan2(-q.x, -q.z), pitch: Math.atan2(q.y - player.EYE, Math.hypot(q.x, q.z)) });
+  const STORE = inHut(-0.75, 1.75, -2.6, 1.15, -0.1); // 거치대와 용광로가 함께 보이는 자리
+  function toFoe() { player.place(POST); cam.dur = 0.5; }
+  const leave = () => { if (bench) leaveBench(); else if (store) leaveStore(); };
+  function enterStore() {
+    if (auto) stopAuto(); if (bench) { bench = false; layBlade(); }
+    store = true; letDown(); blend(0.5); player.place(STORE); Snd.click(); hand.position.copy(POSE.away.p); hand.quaternion.copy(POSE.away.q); grab(); setAct('return');
+    $('panel').hidden = false; ui.show('bag'); mark(); layout();
   }
-  function perks(told) { // told: 레벨 업 알림이 이미 소리를 냈다
-    if (ui.isOpen() || craft || !L.nextOffer(S)) return;
-    if (told !== true) Snd.fanfare(); freeMouse(); save();
-    const back = () => { if (!bench) grabMouse(); };
-    ui.perkModal((id) => { L.takePerk(S, id); Snd.up(6); save(); refresh(); if (L.owed(S)) after(0.25, perks); else back(); }, back);
+  function leaveStore() { store = false; blend(0.5); toFoe(); $('panel').hidden = true; ui.panel(); mark(); layout(); save(); }
+  function go(where) {
+    if (craft) return; if (ui.isOpen()) { if (!ui.treeOpen()) return; ui.escape(); if (where === 'skill') return; }
+    if (where === 'skill') return skills();
+    if (tied()) return after(0.05, () => go(where));
+    if (act === 'inspect') endInspect();
+    if (where === 'foe') { if (bench || store) leave(); else if (!auto) { blend(0.4); player.place(POST); } } else if (where === 'bag') { if (!store) enterStore(); } else if (bench) { Snd.click(); ui.show(where); } else enterBench(where);
   }
+  // 무기 창에서 바꿔 들고 분해한다. i가 -1이면 손에 든 검
+  function hold(i) { if (tied() || !S.rack[i]) return; L.swapRack(S, i); Snd.hang(); wield(); hand.position.copy(POSE.away.p); hand.quaternion.copy(POSE.away.q); grab(); setAct('return'); refresh(); save(); }
+  function scrap(i) { if (tied()) return; const v = L.melt(S, i); wield(); if (i < 0) idle(); molten(v, '분해했다'); }
+
+  // ── 스킬트리 ──
+  function skills(id) { // id: 이 스킬을 골라 둔 채로 연다
+    if (ui.isOpen() || craft) return;
+    if (!touchy) return openMenu('skill', id);
+    Snd.click(); freeMouse(); ui.skillModal(() => { if (!bench && !store) grabMouse(); }, id);
+  }
+  function wipe() { if (!L.wipe(S)) return; Snd.melt(); refresh(); save(); }
+  function learn(id) { if (!L.learn(S, id)) return; Snd.up(4 + L.rankOf(S, id)); refresh(); save(); }
 
   // ── 강화 ──
   function doEnhance(safe) {
     if (act !== 'idle' || !bench || craft || ui.isOpen() || !L.held(S)) return;
-    const m = L.mods(S.perks), sw = L.held(S);
+    const m = L.mods(S.skills), sw = L.held(S);
     if (sw.lv >= L.MAX_LV || S.gold < L.enhCost(sw, m, safe)) return;
     setAct('enhance'); strikeAt(on(laidMid(sw), Sword.FORM[sw.shape].thick * CS * 2));
     after(BLOW, () => {
-      const r = L.enhance(S, safe), p = on(laidMid(sw), 0.05);
+      const r = L.enhance(S, safe), p = on(laidMid(sw), 0.05), back = r.back ? `, +${L.fmt(r.back)} 골드` : '';
       Snd.hammer(r.res === 'ok' ? 1 : 0.2); wield(); layBlade();
-      if (r.res === 'ok') { Snd.up(r.to); fx.sparks(p, 34, Sword.glowColor(r.to) || '#ffe3a0', 1.9, { size: 0.55, life: 0.8, up: 0.5 }); ui.call('성공', `+${r.from} → +${r.to}`, 900); fx.shake(0.12); } else if (r.res === 'break') { Snd.shatter(); fx.sparks(p, 70, '#dfeaf0', 2.8, { size: 0.6, up: 0.8 }); fx.shake(0.75); ui.call('파괴', `+${r.from} → +0`, 1700); } else if (r.res === 'down') { Snd.down(); fx.shake(0.25); ui.call('실패', `+${r.from} → +${r.to}`, 900); } else { Snd.fail(); fx.shake(0.12); ui.call('실패', `+${r.to} 유지`, 900); }
+      if (r.res === 'ok') { Snd.up(r.to); fx.sparks(p, 34, Sword.glowColor(r.to) || '#ffe3a0', 1.9, { size: 0.55, life: 0.8, up: 0.5 }); ui.call(r.to > r.from + 1 ? '겹벼림' : '성공', `+${r.from} → +${r.to}`, 900); fx.shake(0.12); } else if (r.res === 'break') { Snd.shatter(); fx.sparks(p, 70, '#dfeaf0', 2.8, { size: 0.6, up: 0.8 }); fx.shake(0.75); ui.call('파괴', `+${r.from} → +0${back}`, 1700); } else if (r.res === 'down') { Snd.down(); fx.shake(0.25); ui.call('실패', `+${r.from} → +${r.to}${back}`, 900); } else { Snd.fail(); fx.shake(0.12); ui.call('실패', `+${r.to} 유지${back}`, 900); }
       refresh(); save();
     });
   }
@@ -477,7 +494,7 @@
 
   // 갈 일이 생기면 모루 위에 표시가 뜬다: 첫 검, 또는 살 수 있게 된 새 재료
   const pin = new T.Mesh(new T.ConeGeometry(0.11, 0.24, 4), new T.MeshBasicMaterial({ color: '#ff5a34', toneMapped: false })); pin.rotation.x = Math.PI; pin.visible = false; scene.add(pin);
-  let pinned = false; const mark = () => { pinned = !bench && !craft && ui.newMaterial(); };
+  let pinned = false; const mark = () => { pinned = !touchy && !bench && !craft && ui.newMaterial(); };
 
   // 모루가 화면 밖에 있으면 어느 쪽으로 돌아야 하는지: 왼쪽 1, 오른쪽 -1, 화면 안이거나 갈 일이 없으면 0
   function pinSide() {
@@ -488,24 +505,24 @@
 
   const PERFECT = 0.06, GOOD = 0.17; // 칸의 절반 폭(막대 길이가 1). 높은 재료는 여기서 더 좁아진다
   function startCraft(mat, shape) {
-    if (act !== 'idle' || !bench || craft || ui.isOpen() || !L.hasRoom(S) || !L.canUse(S, mat) || S.gold < L.matCost(mat)) return;
+    if (act !== 'idle' || !bench || craft || ui.isOpen() || !L.hasRoom(S) || !L.matOpen(S, mat) || !L.shapeOpen(S, shape) || S.gold < L.matCost(mat, L.mods(S.skills))) return;
     const form = Sword.FORM[shape];
     const base = Sword.bladeMaterial(mat), m = base.clone();
     const cold = m.color.clone(), rough = m.roughness, dark = new T.Color('#2a0d06');
     m.emissiveMap = null; m.emissive.set('#ff3806'); m.color.copy(dark); m.roughness = 0.8;
     const blade = new T.Mesh(Sword.bladeOf(shape), m); blade.castShadow = true;
     const g = new T.Group(); g.add(blade); g.matrixAutoUpdate = false; scene.add(g);
-    craft = { cold, rough, dark, mat, shape, g, blade, m, len: form.len * CS, mid: form.grip / 2 + 0.035 + form.len / 2, zone: L.beatZone(mat), scores: [], t: 0, pos: 0, target: 0.5, heat: 1, step: 0, stepShown: 0, down: 0, phase: 'beat', paid: false, out: null };
+    craft = { cold, rough, dark, mat, shape, g, blade, m, len: form.len * CS, mid: form.grip / 2 + 0.035 + form.len / 2, zone: L.beatZone(mat, L.mods(S.skills)), scores: [], t: 0, pos: 0, target: 0.5, heat: 1, step: 0, stepShown: 0, down: 0, phase: 'beat', paid: false, out: null };
     setAct('craft'); layBlade(); blend(0.4);
     $('panel').hidden = $('hud').hidden = true; layout();
     spot.visible = true; nextBeat();
     ui.forge(true, `${L.material(mat).name} ${L.SHAPE[shape].name}`); ui.pips([]); $('forgeQuit').hidden = false;
     Snd.click();
   }
-  function nextBeat() { let n; do n = 0.2 + Math.random() * 0.6; while (Math.abs(n - craft.target) < 0.14); craft.target = n; craft.speed = L.beatSpeed(craft.scores); }
+  function nextBeat() { let n; do n = 0.2 + Math.random() * 0.6; while (Math.abs(n - craft.target) < 0.14); craft.target = n; craft.speed = L.beatSpeed(craft.scores, L.mods(S.skills)); }
   function craftHit() {
     const c = craft; if (!c || c.phase !== 'beat' || c.down > 0 || c.t < 0.45) return;
-    if (!c.paid) { c.paid = true; L.spend(S, L.matCost(c.mat)); $('forgeQuit').hidden = true; }
+    if (!c.paid) { c.paid = true; L.spend(S, L.matCost(c.mat, L.mods(S.skills))); $('forgeQuit').hidden = true; }
     const d = Math.abs(c.pos - c.target) / c.zone, s = d <= PERFECT ? 1 : d <= GOOD ? 0.85 - 0.45 * ((d - PERFECT) / (GOOD - PERFECT)) : 0.1;
     c.scores.push(s); c.down = BACK; const p = on((c.pos - 0.5) * c.len, 0.03); strikeAt(p);
     after(BLOW, () => {
@@ -570,8 +587,8 @@
   const ins = { left: 0, bottom: 0, top: 0, fov: 60 }, want = { ...ins };
   function layout() {
     const w = innerWidth, h = innerHeight, p = $('panel'), open = !p.hidden, narrow = matchMedia('(max-width: 860px) and (orientation: portrait)').matches;
-    document.body.dataset.mode = craft ? 'craft' : bench ? 'bench' : 'walk';
-    want.left = open && !narrow ? p.offsetWidth : 0; want.bottom = open && narrow ? p.offsetHeight : 0; want.top = 0; want.fov = bench ? 46 : 60;
+    document.body.dataset.mode = craft ? 'craft' : bench || store ? 'bench' : 'walk'; const bar = touchy && !craft ? $('nav').offsetHeight : 0;
+    want.left = open && !narrow ? p.offsetWidth : 0; want.bottom = bar + (open && narrow ? p.offsetHeight : 0); want.top = 0; want.fov = bench ? 46 : 60;
     if (w !== world.view.w || h !== world.view.h) { Object.assign(ins, want); world.resize(w, h); world.frame(ins); }
   }
   addEventListener('resize', layout);
@@ -580,7 +597,7 @@
   const g3 = new T.Vector3();
   function step(dt, time, rdt) { // rdt: 타격 순간의 느려짐을 뺀 시간. 손과 몸은 이 시간으로 움직인다
     // 몸
-    const free = !bench && !craft && !ui.isOpen() && !rooted(), fwd = free ? axis('KeyW', 'KeyS') - stick.y : 0, side = free ? axis('KeyD', 'KeyA') + stick.x : 0;
+    const free = !touchy && !bench && !craft && !ui.isOpen() && !rooted(), fwd = free ? axis('KeyW', 'KeyS') : 0, side = free ? axis('KeyD', 'KeyA') : 0;
     if (auto && (fwd || side || jump)) stopAuto();
     if (free) { if (axis('ArrowRight', 'ArrowLeft') || axis('ArrowDown', 'ArrowUp') || edge) player.look((axis('ArrowRight', 'ArrowLeft') + edge) * 2.4 * rdt, axis('ArrowDown', 'ArrowUp') * 1.6 * rdt); }
     if (!bench && !craft) if (!rooted()) player.update(rdt, fwd, side, jump && free); jump = false;
@@ -649,19 +666,19 @@
     Sword.auraTime.value = time;
     ui.tickGold(real);
 
-    showGrab(); ui.tick({ aim, auto, bench, craft: !!craft, sure: meltSure, inspect: act === 'inspect', attack: act === 'swing' && (hit.special ? 'special' : 'normal'), way: pinSide() });
-    world.slots.forEach(({ plank }, i) => { plank.material.emissiveIntensity += ((!bench && aim.use === i ? 0.5 : 0) - plank.material.emissiveIntensity) * Math.min(1, real * 14); });
+    showGrab(); ui.tick({ aim, auto, bench: bench || store, place: ui.treeOpen() ? 'skill' : store ? 'bag' : bench ? ui.tab() : 'foe', craft: !!craft, sure: meltSure, inspect: act === 'inspect', attack: act === 'swing', way: pinSide() });
+    world.slots.forEach(({ plank }, i) => { plank.material.emissiveIntensity += ((!bench && !store && aim.use === i ? 0.5 : 0) - plank.material.emissiveIntensity) * Math.min(1, real * 14); });
     const k = 1 - Math.exp(-real * 6.5); let far = 0;
     for (const key in want) { const d = want[key] - ins[key]; far += Math.abs(d); ins[key] += Math.abs(d) < 0.3 ? d : d * k; }
     if (far > 0.001) world.frame(ins);
     world.update(real * pace, time);
-    aimCamera(real, fx.update(dt, time)); camera.updateMatrixWorld(); ui.place(toScreen);
+    aimCamera(real, fx.update(dt, time)); camera.updateMatrixWorld(); ui.place(toScreen); showTrait();
     world.renderer.render(scene, camera);
     if (dirty > 0 && (dirty -= real) <= 0) save();
   }
 
   // ── 입력 ──
-  const keys = new Set(), stick = { x: 0, y: 0 }, view = $('view'), touchy = matchMedia('(pointer: coarse)').matches;
+  const keys = new Set(), view = $('view');
   let jump = false, edge = 0;
   const axis = (a, b) => (keys.has(a) ? 1 : 0) - (keys.has(b) ? 1 : 0);
   const letGo = () => { keys.clear(); edge = 0; letDown(); };
@@ -669,7 +686,7 @@
   // 마우스를 화면에 묶는다. Esc로 풀린 직후에는 브라우저가 잠시 다시 묶어 주지 않으므로,
   // 묶이지 않은 동안에도 마우스 움직임으로 시점을 돌리고(engaged) 다음 입력 때 다시 청한다
   let locked = false, engaged = false, letting = false, fails = 0, lockedAt = 0, waitTill = 0, pausedAt = 0, escDown = false;
-  const looking = () => !bench && !craft && !ui.isOpen();
+  const looking = () => !bench && !store && !craft && !ui.isOpen();
   function grabMouse() {
     engaged = true; const t = performance.now();
     if (touchy || locked || escDown || !looking() || t < waitTill || fails > 5) return;
@@ -690,16 +707,17 @@
 
   // ── 일시정지 ──
   let paused = false;
-  const resume = () => { paused = false; if (!bench && !craft) grabMouse(); };
-  const reset = () => { S = L.fresh(); begin(); save(); resume(); };
-  function pause() { if (ui.isOpen()) return; paused = true; freeMouse(); ui.pauseModal(resume, reset); }
-  // Tab은 기록 창을 여닫는다. 다른 창이 떠 있으면 그 창에 Tab이 적힌 버튼이 있을 때만 듣는다
-  function record() { if (ui.isOpen()) { ui.hotkey('Tab')?.click(); return; } paused = true; freeMouse(); ui.statsModal(resume, reset); }
-  // 맨 앞에 열린 것부터 하나씩 닫고, 닫을 것이 없으면 일시정지
+  const resume = () => { paused = false; if (!bench && !store && !craft) grabMouse(); };
+  const reset = () => { S = Object.assign(L.fresh(), { opts: S.opts }); begin(); save(); resume(); }; // 옵션은 남긴다
+  function pause() { if (ui.isOpen()) return; if (!touchy) return openMenu(); paused = true; freeMouse(); ui.pauseModal(resume, reset); }
+  // PC의 메뉴. page를 안 주면 마지막에 보던 탭이 열린다. 열려 있는 동안 게임은 멈춘다
+  function openMenu(page, id) { if (ui.isOpen()) return; Snd.click(); paused = true; freeMouse(); ui.menuModal(resume, reset, page, id); }
+  function option(k, v) { S.opts[k] = v; Snd.setVolume(S.opts.vol); touch(); }
+  // 맨 앞에 열린 것부터 하나씩 닫고, 닫을 것이 없으면 메뉴를 연다 (모바일은 일시정지)
   function escape() {
     if (ui.isOpen()) { if (performance.now() - pausedAt > 250) ui.escape(); return; }
     if (craft && !craft.paid) return quitCraft();
-    if (bench && !craft) return leaveBench();
+    if ((bench || store) && !craft) return leave();
     if (act === 'inspect') return endInspect();
     pause();
   }
@@ -707,29 +725,26 @@
   view.addEventListener('pointerdown', (e) => {
     if (e.pointerType !== 'touch') return; e.preventDefault(); Snd.wake(); document.activeElement?.blur?.();
     if (craft) return craftHit();
-    if (bench) return leaveBench(); // 메뉴 밖을 누르면 닫힌다
-    finger ??= { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (bench || store) return leave(); // 메뉴 밖을 누르면 닫힌다
+    const i = tapAt(e); if (i >= 0) { peek = { i, till: time + 4 }; return Snd.click(); } // 특성 아이콘을 누르면 설명이 뜬다
+    peek = null; if (finger === null) { finger = e.pointerId; press(); } // 화면을 눌러도 공격한다
   });
-  // 마우스는 두 버튼을 함께 누를 수 있어서 mousedown으로 받는다 (pointerdown은 첫 버튼에만 온다)
-  const BUTTON = { 0: 'normal', 2: 'special' };
   view.addEventListener('mousedown', (e) => {
-    const kind = BUTTON[e.button]; if (!kind || touchy) return; e.preventDefault(); Snd.wake(); document.activeElement?.blur?.();
-    if (craft) { if (!e.button) craftHit(); return; }
-    if (bench) { if (!e.button) leaveBench(); return; } // 메뉴 밖을 누르면 닫힌다
+    if (e.button || touchy) return; e.preventDefault(); Snd.wake(); document.activeElement?.blur?.();
+    if (craft) return craftHit();
+    if (bench) return leaveBench(); // 메뉴 밖을 누르면 닫힌다
     if (!locked && !bench) { const first = !engaged; grabMouse(); if (first) return; }
-    press(kind);
+    press();
   });
-  addEventListener('mouseup', (e) => { if (BUTTON[e.button]) release(BUTTON[e.button]); });
-  let finger = null; // 터치: 빈 곳을 끌면 시점이 돈다
+  addEventListener('mouseup', (e) => { if (!e.button) release(); });
+  let finger = null; // 화면을 누르고 있는 손가락
   addEventListener('pointermove', (e) => {
-    if (finger?.id === e.pointerId) { if (!auto && !bench && !rooted()) player.look((e.clientX - finger.x) * 0.0062, (e.clientY - finger.y) * 0.0052); finger.x = e.clientX; finger.y = e.clientY; return; }
     if (e.pointerType === 'touch' || auto || bench || craft || ui.isOpen() || !engaged || rooted()) { edge = 0; return; }
-    if (Math.abs(e.movementX) < 400) player.look(e.movementX * 0.0023, e.movementY * 0.0021);
+    if (Math.abs(e.movementX) < 400) player.look(e.movementX * 0.0023 * S.opts.sens, e.movementY * 0.0021 * S.opts.sens);
     if (!locked && fails > 1) { const u = e.clientX / innerWidth; edge = u < 0.08 ? -1 : u > 0.92 ? 1 : 0; }
   });
   document.addEventListener('pointerleave', () => { edge = 0; });
-  addEventListener('pointerup', (e) => { if (finger?.id === e.pointerId) finger = null; });
-  addEventListener('pointercancel', (e) => { if (finger?.id === e.pointerId) finger = null; });
+  for (const up of ['pointerup', 'pointercancel']) addEventListener(up, (e) => { if (finger === e.pointerId) { finger = null; release(); } });
   addEventListener('blur', () => { escDown = false; letGo(); });
   addEventListener('contextmenu', (e) => e.preventDefault()); // 메뉴 위에서도 브라우저의 우클릭 메뉴를 띄우지 않는다
 
@@ -737,7 +752,7 @@
   addEventListener('keydown', (e) => {
     if (e.code !== 'Tab' || e.ctrlKey || e.metaKey || e.altKey) return;
     e.preventDefault(); e.stopPropagation(); if (e.repeat || $('boot')?.classList.contains('off') === false) return;
-    Snd.wake(); record();
+    Snd.wake(); if (ui.menuOpen()) ui.escape(); else if (ui.isOpen()) ui.hotkey('Tab')?.click(); else if (!touchy) openMenu();
   }, true);
 
   // 단축키는 버튼에 적힌 그대로: 지금 보이는 버튼의 data-key를 찾아 누른다
@@ -746,28 +761,24 @@
     Snd.wake();
     if (e.code === 'Escape') { e.preventDefault(); escDown = true; if (!e.repeat) escape(); return; }
     if (engaged && !locked) grabMouse();
+    const n = { KeyQ: -1, KeyE: 1 }[e.code]; if (n && (e.repeat || ui.turn(n))) return; // 메뉴의 탭 넘기기
+    if (e.code === 'KeyK' && ui.menuOpen()) { if (!e.repeat) ui.toSkills(); return; }
     const b = ui.hotkey(e.code);
     if (b) { e.preventDefault(); if (!e.repeat) b.click(); return; }
     if (ui.isOpen()) return;
     if (bench && !craft && ui.slide(e.code)) { e.preventDefault(); return; }
     if (e.code === 'KeyR') { if (!e.repeat) toggleInspect(); return; }
-    if (e.code === 'KeyE') { if (!e.repeat) shakeTree(); return; }
+    if (e.code === 'KeyT') { if (!e.repeat) toAnvil(); return; }
+    if (e.code === 'KeyF') { if (!e.repeat) shakeTree(); return; }
     if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && !bench && !craft) jump = true; return; }
     if (e.code.startsWith('Arrow')) e.preventDefault();
     keys.add(e.code);
   });
   addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'Escape') { escDown = false; if (engaged) grabMouse(); } if (e.code === 'Space' && !e.target.matches?.('input')) e.preventDefault(); });
 
-  // 터치 조작: 왼쪽 원판으로 걷고 오른쪽 버튼으로 벤다
+  // 화면의 공격 버튼은 누르고 있는 동안 계속 공격한다
   {
-    const pad = $('stick'), nub = pad.firstElementChild; let id = null;
-    const move = (e) => { const r = pad.getBoundingClientRect(), m = r.width / 2; let x = (e.clientX - r.left - m) / m, y = (e.clientY - r.top - m) / m; const d = Math.max(1, Math.hypot(x, y)); x /= d; y /= d; nub.style.transform = `translate(${x * 55}%, ${y * 55}%)`; const on = Math.hypot(x, y) > 0.18; stick.x = on ? x : 0; stick.y = on ? y : 0; };
-    const end = (e) => { if (e.pointerId !== id) return; id = null; stick.x = stick.y = 0; nub.style.transform = ''; };
-    pad.addEventListener('pointerdown', (e) => { id = e.pointerId; pad.setPointerCapture(id); Snd.wake(); move(e); });
-    pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); }); pad.addEventListener('pointerup', end); pad.addEventListener('pointercancel', end);
-    for (const [id, kind] of [['tHit', 'normal'], ['tSpec', 'special'], ['bHit', 'normal'], ['bSpec', 'special']]) { const b = $(id); b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); Snd.wake(); press(kind); }); for (const up of ['pointerup', 'pointercancel']) b.addEventListener(up, () => release(kind)); }
-    $('tJump').addEventListener('pointerdown', () => { jump = true; });
-    document.body.classList.toggle('touch', touchy);
+    for (const id of ['tHit', 'bHit']) { const b = $(id); b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); Snd.wake(); press(); }); for (const up of ['pointerup', 'pointercancel']) b.addEventListener(up, release); }
   }
 
   function toggleMute() { S.opts.mute = !S.opts.mute; Snd.setMute(S.opts.mute); if (!S.opts.mute) Snd.click(); save(); }
@@ -775,11 +786,10 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 
   function begin() {
-    queue.length = 0; clearPieces(); paused = auto = bench = false; letDown(); fx.clear(); healT = -9; meltSure = 0; seenLv = L.levelOf(S.xp); keys.clear();
+    queue.length = 0; clearPieces(); paused = auto = bench = store = false; letDown(); fx.clear(); healT = -9; meltSure = 0; keys.clear();
     ui.set(S); spawn(false); player.place(POST); wield(); layBlade(); hand.position.copy(POSE.away.p); hand.quaternion.copy(POSE.away.q); grab(); setAct('return');
-    $('hud').hidden = false; $('panel').hidden = true; Snd.setMute(S.opts.mute); ui.auto(false); refresh(); mark(); layout();
+    $('hud').hidden = false; $('panel').hidden = true; Snd.setMute(S.opts.mute); Snd.setVolume(S.opts.vol); ui.auto(false); refresh(); mark(); layout();
     if (!L.swords(S).length) after(0.8, () => ui.call('모루에서 검을 제작하세요.', '', 2600));
-    if (L.owed(S)) after(0.8, perks);
   }
   function start(hot) {
     S = load(hot); cam.t = 1; begin();
@@ -788,5 +798,5 @@
   const hot = window.claude?.hot;
   hot?.snapshot?.(() => S);
   hot?.ready ? hot.ready(start) : start(hot?.data);
-  window.Game = { speed: 1, get S() { return S; }, get act() { return act; }, get actT() { return actT; }, get craft() { return craft; }, get bench() { return bench; }, get auto() { return auto; }, get dummy() { return dummy && !wob.drop; }, get paused() { return paused; }, get locked() { return locked; }, hand, aim, player, world, refresh, begin, use, press, release, pose: (id, t) => { const sh = L.SHAPE[id] || L.SHAPE.long; MOVE[id](t, id === 'slash' ? shapeNow() : sh.sp); }, lookPose, POSE };
+  window.Game = { speed: 1, get S() { return S; }, get act() { return act; }, get actT() { return actT; }, get craft() { return craft; }, get bench() { return bench; }, get store() { return store; }, get auto() { return auto; }, get dummy() { return dummy && !wob.drop; }, get paused() { return paused; }, get locked() { return locked; }, hand, aim, player, world, refresh, begin, use, go, press, release, pose: (id, t) => { const sh = L.SHAPE[id] || L.SHAPE.long; MOVE[id](t, id === 'slash' ? shapeNow() : sh.sp); }, lookPose, POSE };
 })();

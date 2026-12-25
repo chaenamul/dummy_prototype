@@ -161,11 +161,12 @@ window.FX = (function () {
 
   // ── 소리 ──
   const Sound = (function () {
-    let ac = null, out = null, noise = null, slash = null, mute = false, coinT = 0, mint = [], clash = [];
+    const loud = () => (mute ? 0 : 0.55 * vol);
+    let ac = null, out = null, noise = null, slash = null, mute = false, vol = 1, coinT = 0, mint = [], clash = [];
     function wake() {
       if (!ac) {
         const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
-        ac = new A(); const comp = ac.createDynamicsCompressor(); out = ac.createGain(); out.gain.value = mute ? 0 : 0.55; out.connect(comp).connect(ac.destination);
+        ac = new A(); const comp = ac.createDynamicsCompressor(); out = ac.createGain(); out.gain.value = loud(); out.connect(comp).connect(ac.destination);
         noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         ac.decodeAudioData(Uint8Array.from(atob(window.SOUNDS.perfect), (c) => c.charCodeAt(0)).buffer, (b) => { slash = b; });
         for (let i = 0; i < 10; i++) setTimeout(() => { if (i % 2 === 0) clash.push(struck(i, false)); mint.push(struck(i, true)); }, i * 25); // 한꺼번에 만들면 첫 클릭이 멈칫한다
@@ -211,7 +212,7 @@ window.FX = (function () {
       const o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle'; swell(o.frequency, 74, 132, 62); g.gain.value = 0.13; o.connect(g).connect(am); o.start(t); o.stop(t + 0.65);
     }
     return {
-      wake, setMute(m) { mute = m; if (out) out.gain.value = m ? 0 : 0.55; },
+      wake, setMute(m) { mute = m; if (out) out.gain.value = loud(); }, setVolume(v) { vol = v; if (out) out.gain.value = loud(); },
       // 휘두르는 소리: 가벼운 칼일수록 높고 짧다
       swing(kind = 'dagger') { if (kind === 'great') return whoom(); const [d, v, f, to] = { dagger: [0.2, 0.5, 900, 3200], rapier: [0.16, 0.5, 1300, 4200], saber: [0.2, 0.5, 780, 2700], long: [0.25, 0.55, 560, 1900], hammer: [0.2, 0.5, 500, 1500] }[kind]; hiss(d, v, f, to, 1.4, 'bandpass', 0, 0.05); },
       hit(k, metal) { tone(150, 0.16, 0.5 + k * 0.3, 'triangle', 55); hiss(0.12, 0.6, 1400, 300, 0.7); if (metal) ring(rnd(620, 720), 0.09, 0.5); },

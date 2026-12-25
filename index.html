@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>허수아비 일격</title>
-<meta name="claude:search" content="검을 직접 두드려 만들고 강화해서 데미지 측정용 허수아비를 한 번에 써는 1인칭 3D 브라우저 게임. WASD로 걷고 점프하며, 모루에서 강화하고 벽 거치대에 검을 다섯 자루까지 걸고 용광로에 녹인다. 허수아비는 맞자마자 최대 체력만큼 회복하므로 한 방에 그 이상을 내야 하고, 썰 때마다 체력이 2배인 다음 허수아비가 나온다. 강화 실패와 파괴 확률, 때린 횟수로 오르는 레벨과 비급, 자동 베기. 검 강화 게임, 대장장이 게임, 방치형 성장 게임, sword forging and upgrade incremental game, one-hit training dummy.">
+<meta name="claude:search" content="검을 직접 두드려 만들고 강화해서 데미지 측정용 허수아비를 한 번에 써는 1인칭 3D 브라우저 게임. WASD로 걷고 점프하며, 모루에서 강화하고 벽 거치대에 검을 다섯 자루까지 걸고 용광로에 녹인다. 허수아비는 맞자마자 최대 체력만큼 회복하므로 한 방에 그 이상을 내야 하고, 썰 때마다 체력이 2배인 다음 허수아비가 나온다. 강화 실패와 파괴 확률, 단계가 오르면 허수아비에 붙는 저항 특성, 썰어서 얻는 DP로 찍는 스킬트리. 검 강화 게임, 대장장이 게임, 방치형 성장 게임, sword forging and upgrade incremental game, one-hit training dummy.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&display=swap">
 <link rel="preload" href="fonts/SBAggroM.woff" as="font" type="font/woff" crossorigin>
@@ -23,41 +23,40 @@
     </div>
     <div id="purse">
       <p class="line"><span>골드</span><b id="gold">0</b></p>
-      <p class="line"><span>레벨</span><b id="lvText">1</b></p>
-      <div id="lvTrack"><i id="lvBar"></i></div>
-      <p class="line"><span>경험치</span><b id="xpText"></b></p>
-      <button id="perk" type="button" data-key="KeyK" hidden></button>
+      <p class="line"><span>DP</span><b id="dp">0</b></p>
+      <div id="open"><button id="skill" type="button" data-key="KeyK"></button><button id="tabs" type="button" data-key="Tab"></button></div>
     </div>
   </div>
   <div id="call" aria-live="polite"></div>
   <div id="nums" aria-hidden="true"></div>
   <div id="prompt" hidden></div>
+  <div id="trait" hidden></div>
   <p id="way" hidden>모루</p>
   <p id="grab" hidden></p>
-  <ul id="keys" class="keys" hidden></ul>
   <div id="info" hidden></div>
   <div id="swing">
-    <div id="moves"><button id="bHit" class="pc" type="button" hidden></button><button id="bSpec" class="pc" type="button" hidden></button><button id="auto" type="button" data-key="KeyQ" aria-pressed="false" hidden></button><button id="toAnvil" type="button" data-key="KeyT" hidden></button><button id="look" type="button" data-key="KeyR" hidden></button></div>
+    <div id="moves"><button id="bHit" class="pc" type="button" hidden></button><button id="auto" type="button" aria-pressed="false" hidden></button><button id="look" type="button" data-key="KeyR" hidden></button></div>
     <div id="acts" hidden></div>
   </div>
-  <div id="stick" aria-hidden="true"><i></i></div>
-  <div id="thumbs"><button id="tJump" type="button">점프</button><button id="tSpec" type="button" hidden>특수</button><button id="tHit" type="button">공격</button></div>
+  <div id="thumbs"><button id="tHit" type="button">공격</button></div>
 </div>
 
 <aside id="panel" hidden aria-label="모루 메뉴">
   <nav role="tablist">
-    <button role="tab" id="tab-make" type="button" data-key="Digit1" data-do="tab" data-v="make"></button>
-    <button role="tab" id="tab-up" type="button" data-key="Digit2" data-do="tab" data-v="up"></button>
-    <button id="leave" type="button" data-key="KeyE" data-do="leave"></button>
+    <kbd>Q</kbd><button role="tab" id="tab-make" type="button" data-do="tab" data-v="make">검 제작</button>
+    <button role="tab" id="tab-up" type="button" data-do="tab" data-v="up">강화</button><kbd>E</kbd>
+    <button id="leave" type="button" data-key="Escape" data-do="leave"></button>
   </nav>
   <div id="body"></div>
 </aside>
+
+<nav id="nav" aria-label="메뉴"></nav>
 
 <div id="forge" hidden>
   <p id="forgeTitle"></p>
   <div id="pips"></div>
   <div id="beat"><i id="hot"></i><i id="hotter"></i><i id="mark"></i></div>
-  <div class="row"><button id="forgeHit" class="go" type="button" data-key="KeyF"></button><button id="forgeQuit" type="button" data-key="KeyE"></button></div>
+  <div class="row"><button id="forgeHit" class="go" type="button" data-key="KeyF"></button><button id="forgeQuit" type="button" data-key="Escape"></button></div>
 </div>
 
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" hidden><div id="sheet"></div></div>
@@ -75,6 +74,7 @@
 <script src="js/sounds.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/player.js"></script>
+<script src="js/tree.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>
