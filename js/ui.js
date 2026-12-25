@@ -306,9 +306,23 @@ window.UI = (function () {
     }
     const toSkills = () => (page === 'skill' ? escape() : turnPage(1 - PAGES.findIndex(([v]) => v === page))); // K: 스킬트리 탭으로, 이미 거기면 닫는다
     // 옵션
-    const SLIDES = [['vol', '소리 크기', 0, 1], ['sens', '시점 감도', 0.2, 3]];
-    const optsHTML = () => `<div class="opts">${btn('KeyM', S.opts.mute ? '소리 꺼짐' : '소리 켜짐', 'data-v="mute"')}${SLIDES.map(([k, n, lo, hi]) => `<label><span>${n}</span><input type="range" min="${lo}" max="${hi}" step="0.05" value="${S.opts[k]}" data-o="${k}"><b>${Math.round(S.opts[k] * 100)}%</b></label>`).join('')}<hr>${btn('Delete', '처음부터 다시', 'data-v="reset"')}<p class="muted">진행 상황은 이 브라우저에만 저장된다.</p></div>`;
-    function optsWire() { for (const i of $('sheet').querySelectorAll('[data-o]')) { i.oninput = () => { i.nextElementSibling.textContent = Math.round(i.value * 100) + '%'; act.option(i.dataset.o, +i.value); }; i.onchange = () => { i.blur(); FX.Sound.click(); }; } }
+    const SLIDES = [['vol', '소리 크기', 0, 1, 0.05], ['sens', '시점 감도', 0.2, 3, 0.01, true]], cent = (v) => Math.round(v * 100); // 마지막 true: 숫자를 직접 적는 칸이 붙는다
+    const optsHTML = () => `<div class="opts">${btn('KeyM', S.opts.mute ? '소리 꺼짐' : '소리 켜짐', 'data-v="mute"')}${SLIDES.map(([k, n, lo, hi, step, typed]) => `<label><span>${n}</span><input type="range" min="${lo}" max="${hi}" step="${step}" value="${S.opts[k]}" data-o="${k}" aria-label="${n}">${typed ? `<b><input type="number" inputmode="numeric" min="${cent(lo)}" max="${cent(hi)}" step="1" value="${cent(S.opts[k])}" aria-label="${n} 숫자 입력">%</b>` : `<b>${cent(S.opts[k])}%</b>`}</label>`).join('')}<hr>${btn('Delete', '처음부터 다시', 'data-v="reset"')}<p class="muted">진행 상황은 이 브라우저에만 저장된다.</p></div>`;
+    function optsWire() {
+      for (const i of $('sheet').querySelectorAll('[data-o]')) {
+        const out = i.nextElementSibling, box = out.querySelector('input'), k = i.dataset.o;
+        i.oninput = () => { if (box) box.value = cent(i.value); else out.textContent = cent(i.value) + '%'; act.option(k, +i.value); };
+        i.onchange = () => { i.blur(); FX.Sound.click(); };
+        if (!box) continue;
+        // 적는 동안에는 범위 안의 수만 바로 적용하고, 다 적으면 범위에 맞춰 고친다. 비워 두면 쓰던 값으로 돌아간다
+        const set = (n) => { i.value = n / 100; act.option(k, n / 100); };
+        box.onfocus = () => box.select();
+        box.oninput = () => { const n = Math.round(box.value); if (box.value !== '' && n >= +box.min && n <= +box.max) set(n); };
+        box.onchange = () => { if (box.value !== '') set(Math.min(+box.max, Math.max(+box.min, Math.round(box.value)))); };
+        box.onblur = () => { box.value = cent(S.opts[k]); };
+        box.onkeydown = (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); box.blur(); } };
+      }
+    }
     // Q, E: 앞에 나온 메뉴의 탭을 옆으로 넘긴다
     function turn(n) {
       if (turnPage) turnPage(n); else if (!isOpen() && !$('panel').hidden && $('forge').hidden && !touch()) { FX.Sound.click(); show(tab === 'make' ? 'up' : 'make'); } else return false;
