@@ -42,7 +42,7 @@ window.bot = {
   // 특정 단계와 검으로 바로 이동 (연출 확인용)
   scene(stage, sw, rack = []) {
     const S = Game.S, full = (w, i) => (w ? { id: i + 1, name: '', grade: '명품', q: 1.5, ...w } : null);
-    Object.assign(S, { stage, first: true, hand: full(sw, 0), rack: Array.from({ length: 5 }, (_, i) => full(rack[i], i + 1)), nextId: 9 }); S.known = Math.max(-1, ...Logic.swords(S).map((w) => w.mat)); S.dp = 0; S.seed = 0; S.skills = {}; // 씨앗이 0이면 특성이 없다
+    Object.assign(S, { stage, first: true, hand: full(sw, 0), rack: Array.from({ length: 5 }, (_, i) => full(rack[i], i + 1)), nextId: 9 }); S.known = Math.max(-1, ...Logic.swords(S).map((w) => w.mat)); S.dp = 0; S.skills = {};
    
     const have = (id) => { const k = Logic.SKILL[id]; if (k.free) return; if (k.from) have(k.from[0]); S.skills[id] ||= 1; }; for (let t = 1; t <= S.known; t++) have(Logic.matSkill(t).id); for (const w of Logic.swords(S)) have(w.shape);
     Game.begin();

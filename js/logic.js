@@ -38,7 +38,7 @@
 
   // atk: 공격력 배율, crit: 치명타 확률, move: 그 검의 공격 하나
   // move의 name과 desc는 형태를 고를 때 보이는 설명, x: 한 타의 데미지가 공격력의 몇 배인가, time: 한 번에 걸리는 시간(초), hit: 그중 맞는 순간
-  // sure: 반드시 치명타, pierce: 찌르기다. 나머지는 모두 베기다
+  // sure: 반드시 치명타
   // hits: 몇 번 때리는가. 때릴 때마다 데미지와 치명타를 따로 정한다. 기본 횟수보다 늘면 한 번마다 step초 길어진다
   // free: 터지기 몇 초 전에 조작 제한이 풀리는가
   // steady: 맞은 뒤의 후딜레이는 공격 속도가 올라도 줄지 않는다 (공중에서 계속 써도 떨어질 시간이 남게)
@@ -47,7 +47,7 @@
     { id: 'dagger', name: '단검', atk: 0.4, crit: 0.05, move: { name: '베기', desc: '좌우로 번갈아 빠르게 벤다', x: 1, time: 0.32, hit: 0.1 } },
     { id: 'saber', name: '곡도', atk: 0.7, crit: 0.25, move: { name: '연속 베기', desc: '긋고 나서 하나씩 터뜨린다. 치명타는 따로 정해진다', x: 1, hits: 2, step: 0.12, steady: true, free: 0.23, time: 1.19, hit: 0.62 } },
     { id: 'great', name: '대검', atk: 1.4, crit: 0.05, move: { name: '내려찍기', desc: '천천히 들었다가 땅까지 벤다', x: 4, time: 2.4, hit: 1.15 } },
-    { id: 'rapier', name: '세검', atk: 0.6, crit: 0.05, move: { name: '찌르기', desc: '팔을 끝까지 뻗어 꿰뚫는다. 반드시 치명타', pierce: true, x: 1.3, time: 0.9, hit: 0.34, sure: true } },
+    { id: 'rapier', name: '세검', atk: 0.6, crit: 0.05, move: { name: '찌르기', desc: '팔을 끝까지 뻗어 꿰뚫는다. 반드시 치명타', x: 1.3, time: 0.9, hit: 0.34, sure: true } },
   ];
   const SHAPE = Object.fromEntries(SHAPES.map((s) => [s.id, s]));
 
@@ -107,7 +107,7 @@
     { id: 'speed', branch: 'body', name: '발도술', stat: '공격 속도', per: 0.05, max: 5, from: ['plain', 2], cost: 2, at: [3.8, -0.3] },
     { id: 'grudge', branch: 'body', name: '펜촉', stat: '10번째 공격마다 데미지', per: 1, max: 4, from: ['speed', 2], cost: 4, at: [4.8, -0.6] },
     { id: 'grit', branch: 'body', name: '끈기', stat: '같은 허수아비를 때릴 때마다(20번까지) 데미지', per: 0.01, max: 5, from: ['speed', 1], cost: 2, at: [4.8, 0.5] },
-    { id: 'brave', branch: 'body', name: '기합', stat: '특성이 붙은 허수아비에게 주는 데미지', per: 0.1, max: 5, from: ['power', 2], at: [2.6, 1.1] },
+    { id: 'brave', branch: 'body', name: '기합', stat: '검의 강화 수치 1마다 데미지', per: 0.01, max: 5, from: ['power', 2], at: [2.6, 1.1] },
     { id: 'first', branch: 'body', name: '초살', stat: '새 허수아비를 처음 때릴 때 데미지', per: 1, max: 4, from: ['brave', 2], cost: 3, at: [3.6, 1.3] },
     { id: 'hunt', branch: 'body', name: '대장 사냥', stat: '대장 허수아비에게 주는 데미지', per: 0.2, max: 4, from: ['first', 1], cost: 2, at: [4.7, 1.6] },
     // 수련
@@ -117,7 +117,7 @@
     { id: 'vein', branch: 'gain', name: '금맥', stat: '때려서 버는 골드가 10배가 될 확률', per: 0.02, max: 5, from: ['critgold', 2], cost: 2, at: [4.6, -1.6] },
     { id: 'bounty', branch: 'gain', name: '현상금', stat: '대장 허수아비를 썰면 더 받는 골드', per: 1, max: 3, from: ['loot', 2], cost: 2, at: [3.8, -0.2] },
     { id: 'spare', branch: 'gain', name: '이삭줍기', stat: '썰었을 때 DP를 하나 더 받을 확률', per: 0.08, max: 5, from: ['gold', 1], cost: 2, at: [2.7, 0.6] },
-    { id: 'hazard', branch: 'gain', name: '위험 수당', stat: '특성이 붙은 허수아비를 때려서 버는 골드', per: 0.3, max: 4, from: ['spare', 1], cost: 2, at: [3.7, 0.9] },
+    { id: 'hazard', branch: 'gain', name: '위험 수당', stat: '대장 허수아비를 때려서 버는 골드', per: 0.5, max: 4, from: ['spare', 1], cost: 2, at: [3.7, 0.9] },
     { id: 'trophy', branch: 'gain', name: '대장의 표식', stat: '대장 허수아비를 썰면 더 받는 DP', per: 1, unit: '', max: 2, from: ['hazard', 1], cost: 3, at: [4.8, 0.8] },
     // 대장간
     { id: 'haggle', branch: 'smith', name: '절약가', stat: '강화 비용', per: -0.05, pow: true, max: 5, at: [1.7, -0.5] },
@@ -168,51 +168,12 @@
     return RANKS[dummyRank(stage)] + (DUMMIES[t] || '공허') + ' 허수아비';
   }
 
-  // ── 특성 ──
-  // 허수아비가 달고 나오는 저항. 무리마다 하나까지만 붙는다: 같은 무리끼리는 겹치거나(치명타 데미지와 확률), 둘이 모이면 어떤 공격도 통하지 않는다(베기와 찌르기)
-  // of: 무리, val: 단계에 따른 세기 g(0~1)로 정하는 값, text: 설명
-  const five = (x) => Math.round(x * 20) / 20, per = (x) => Math.round(x * 100) + '%';
-  const TRAITS = [
-    { id: 'big', of: 'body', name: '거구', val: (g) => ({ x: five(0.3 + 0.7 * g) }), text: (v) => `체력 +${per(v.x)}` },
-    { id: 'critx', of: 'crit', name: '치명타 저항', val: (g) => ({ x: five(0.3 + 0.25 * g) }), text: (v) => `치명타 데미지 -${per(v.x)}` },
-    { id: 'critp', of: 'crit', name: '급소 숨기기', val: () => ({ x: 0.5 }), text: (v) => `치명타 확률 -${per(v.x)}` },
-    { id: 'slash', of: 'way', name: '베기 저항', val: (g) => ({ x: five(0.3 + 0.25 * g) }), text: (v) => `베기 데미지 -${per(v.x)}` },
-    { id: 'pierce', of: 'way', name: '찌르기 저항', val: (g) => ({ x: five(0.3 + 0.25 * g) }), text: (v) => `찌르기 데미지 -${per(v.x)}` },
-    { id: 'weak', of: 'sword', name: '약자 멸시', val: (g, stage) => ({ x: five(0.4 + 0.2 * g), n: Math.min(15, 5 + Math.floor((stage - TRAIT_FROM) / 8)) }), text: (v) => `+${v.n}보다 낮은 검의 데미지 -${per(v.x)}` },
-    { id: 'taste', of: 'sword', name: '까다로운 눈', val: (g) => ({ x: five(0.3 + 0.2 * g), n: 1.2 + five(0.4 * g) }), text: (v) => `품질 ${per(v.n)}보다 낮은 검의 데미지 -${per(v.x)}` },
-    { id: 'wary', of: 'time', name: '경계심', val: (g) => ({ x: 0.5, n: 3 + Math.round(3 * g) }), text: (v) => `처음 ${v.n}번의 공격은 데미지 -${per(v.x)}` },
-    { id: 'adapt', of: 'time', name: '적응', val: (g) => ({ x: 0.03 + Math.round(2 * g) / 100, n: 10 }), text: (v) => `공격을 받을 때마다 데미지 -${per(v.x)} (${v.n}번까지)` },
-  ];
-  const TRAIT_FROM = 9, TRAIT_MORE = [21, 37, 53], GROUPS = [...new Set(TRAITS.map((t) => t.of))]; // 9단계부터 하나까지, 그 뒤로 TRAIT_MORE의 단계마다 하나씩 더 붙을 수 있다
-  const traitMax = (stage) => (stage < TRAIT_FROM ? 0 : 1 + TRAIT_MORE.filter((n) => stage >= n).length + (dummyRank(stage) === 3 ? 1 : 0)); // 대장은 하나 더
-  // 특성은 게임마다 정해지는 씨앗(seed)과 단계로 정해져서, 다시 열어도 그대로다. seed가 0이면 특성이 없다
-  function dice(a) { return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-  function traitsOf({ seed, stage }) {
-    const max = traitMax(stage); if (!seed || !max) return [];
-    const rnd = dice(Math.imul(seed, 2654435761) ^ Math.imul(stage, 1597334677)), min = Math.max(0, max - 2), n = min + Math.floor(rnd() * (max - min + 1)), left = [...GROUPS], g = Math.min(1, (stage - TRAIT_FROM) / (GOAL - TRAIT_FROM)), out = [];
-    while (out.length < n) { const [of] = left.splice(Math.floor(rnd() * left.length), 1), all = TRAITS.filter((t) => t.of === of), t = all[Math.floor(rnd() * all.length)], v = t.val(g, stage); out.push({ id: t.id, name: t.name, text: t.text(v), ...v }); }
-    return out.sort((a, b) => TRAITS.findIndex((t) => t.id === a.id) - TRAITS.findIndex((t) => t.id === b.id));
-  }
-  const foeHp = (s) => hpOf(s.stage) * (1 + (traitsOf(s).find((t) => t.id === 'big')?.x || 0)); // 지금 허수아비의 최대 체력
-  // 이 검으로 지금 허수아비를 때리면 특성이 얼마나 막는가. x: 데미지에 곱할 값, critX와 critP: 치명타 데미지와 확률에 곱할 값, by: 막아 낸 특성들
-  function foil(s, sw) {
-    const o = { x: 1, critX: 1, critP: 1, by: [] }, pierce = !!SHAPE[sw.shape].move.pierce;
-    for (const t of traitsOf(s)) {
-      let k = 1;
-      if (t.id === 'critx') o.critX = 1 - t.x; else if (t.id === 'critp') o.critP = 1 - t.x;
-      else if ((t.id === 'slash' && !pierce) || (t.id === 'pierce' && pierce) || (t.id === 'weak' && sw.lv < t.n) || (t.id === 'taste' && sw.q < t.n) || (t.id === 'wary' && s.tries < t.n)) k = 1 - t.x;
-      else if (t.id === 'adapt') k = 1 - t.x * Math.min(t.n, s.tries);
-      if (k < 1) { o.x *= k; o.by.push(t.id); }
-    }
-    return o;
-  }
-
   // 이 스킬이 n레벨일 때 올려 주는 값
   const gainOf = (k, n) => (k.pow ? Math.pow(1 + k.per, n) - 1 : +(k.per * n).toFixed(6));
   function mods(skills) {
     const v = (id) => gainOf(SKILL[id], Math.min(skills[id] || 0, SKILL[id].max)), x = (id) => 1 + v(id);
     return {
-      dmg: x('power'), plain: x('plain'), brave: x('brave'), crit: v('crit'), critX: v('critx'), time: 1 / x('speed'), first: x('first'), grudge: x('grudge'), grit: v('grit'), hunt: x('hunt'),
+      dmg: x('power'), plain: x('plain'), brave: v('brave'), crit: v('crit'), critX: v('critx'), time: 1 / x('speed'), first: x('first'), grudge: x('grudge'), grit: v('grit'), hunt: x('hunt'),
       odds: v('smith'), cost: x('haggle'), safe: x('safe'), refund: v('refund'), guard: x('guard'), brace: v('brace'), twice: v('twice'), quality: x('quality'), master: x('master'), pace: x('pace'), zone: x('zone'), head: v('head'),
       gold: x('gold'), loot: x('loot'), critgold: x('critgold'), vein: v('vein'), bounty: v('bounty'), spare: v('spare'), trophy: v('trophy'), hazard: x('hazard'),
       mat: x('bargain'), salvage: v('salvage'), tier: [x('iron'), x('gem'), x('star')],
@@ -302,7 +263,7 @@
   // ── 상태 ──────────────────────────────────────────────────
   function fresh() {
     return {
-      v: 12, seed: 1 + Math.floor(Math.random() * 1e9), gold: 0, spent: 0, stage: 1, hand: null, rack: Array(RACK).fill(null), nextId: 1, skills: {}, dp: 0, known: -1, // known: 지금까지 제작한 가장 좋은 재료
+      v: 12, gold: 0, spent: 0, stage: 1, hand: null, rack: Array(RACK).fill(null), nextId: 1, skills: {}, dp: 0, known: -1, // known: 지금까지 제작한 가장 좋은 재료
       first: true, grudge: 0, combo: 0, tries: 0, ended: false, // grudge: 펜촉까지 센 타수, combo: 장검으로 이어 때린 수, tries: 지금 허수아비를 때린 수
       stats: { swings: 0, enh: 0, fails: 0, breaks: 0, crafted: 0, time: 0, top: 0, dp: 0 },
       opts: { mute: false, vol: 1, sens: 1 },
@@ -343,7 +304,6 @@
       // 10판까지는 때린 횟수로 오르는 레벨이 있었고 스킬 값도 달랐다. 썬 만큼 DP를 다시 주고, 쓰던 재료와 가진 검의 형태만 찍어 둔 것으로 친다
       s.skills = inUse(s); s.stats.dp = dpBy(s.stage); s.dp = Math.max(0, s.stats.dp - dpIn(s.skills));
     } else {
-      if (Number.isInteger(raw.seed)) s.seed = raw.seed;
       const was = raw.v < 12 ? { plain: 'normal', brave: 'special', hazard: 'spgold' } : {}; // 특수 공격이 있던 11판의 스킬 이름
       for (const k of SKILLS) { const n = raw.skills?.[was[k.id] || k.id]; if (!k.free && n > 0) s.skills[k.id] = Math.min(k.max, n | 0); }
       if (raw.dp > 0) s.dp = Math.floor(raw.dp);
@@ -370,13 +330,12 @@
 
   // 한 번 공격한다. 연속 베기는 여러 타를 따로 계산해 hits에 담는다. 합친 데미지가 최대 체력 이상이면 베이고, 아니면 허수아비는 전부 회복한다.
   function strike(s, rnd = Math.random) {
-    const sw = held(s), m = mods(s.skills), hp = foeHp(s), boss = dummyRank(s.stage) === 3, base = hitGold(s.stage) * m.gold, hits = [];
-    const guard = foil(s, sw), odd = traitsOf(s).length > 0; // odd: 특성이 붙은 허수아비인가
-    const all = guard.x * (boss ? m.hunt : 1) * (1 + m.grit * Math.min(20, s.tries)) * (odd ? m.brave : 1) * blowOf(sw, m); // 이번 공격의 모든 타에 똑같이 붙는 배율
+    const sw = held(s), m = mods(s.skills), hp = hpOf(s.stage), boss = dummyRank(s.stage) === 3, base = hitGold(s.stage) * m.gold, hits = [];
+    const all = (boss ? m.hunt : 1) * (1 + m.grit * Math.min(20, s.tries)) * (1 + m.brave * sw.lv) * blowOf(sw, m); // 이번 공격의 모든 타에 똑같이 붙는 배율
     s.combo = sw.shape === 'long' ? s.combo + 1 : 0; const third = s.combo >= 3; if (third) s.combo = 0;
     for (let i = 0, n = hitsOf(sw, m); i < n; i++) {
-      const sure = SHAPE[sw.shape].move.sure, crit = rnd() < critOf(sw, m) * (sure ? 1 : guard.critP), tags = [];
-      let x = all * (crit ? critXOf(m, sw) * guard.critX : m.plain) * (0.92 + 0.16 * rnd());
+      const crit = rnd() < critOf(sw, m), tags = [];
+      let x = all * (crit ? critXOf(m, sw) : m.plain) * (0.92 + 0.16 * rnd());
       if (sw.shape === 'saber') x *= 1 + m.spread * i;
       if (s.first && m.first > 1) { x *= m.first; tags.push('초살'); }
       if (s.first && m.lead > 1 && sw.shape === 'rapier') { x *= m.lead; tags.push('선수'); }
@@ -385,17 +344,16 @@
       if (m.grudge > 1 && s.grudge >= 10) { x *= m.grudge; tags.push('펜촉'); s.grudge = 0; }
       s.first = false;
       const vein = m.vein && rnd() < m.vein ? 10 : 1; if (vein > 1) tags.push('금맥');
-      const gold = Math.round(base * (m.form[sw.shape].gold || 1) * (odd ? m.hazard : 1) * (crit ? m.critgold : 1) * vein); // 이 타로 버는 골드
+      const gold = Math.round(base * (m.form[sw.shape].gold || 1) * (boss ? m.hazard : 1) * (crit ? m.critgold : 1) * vein); // 이 타로 버는 골드
       hits.push({ dmg: Math.min(CAP, Math.max(1, Math.floor(attack(sw, m) * x))), crit, tags, gold });
     }
     const dmg = Math.min(CAP, hits.reduce((a, h) => a + h.dmg, 0)), kill = dmg >= hp;
     const prize = kill ? Math.round(base * KILL * m.loot * (1 + (boss ? m.bounty : 0) + (sw.shape === 'great' ? m.quake : 0))) : 0, gold = hits.reduce((a, h) => a + h.gold, 0) + prize;
     s.gold = Math.min(CAP, s.gold + gold); s.tries = kill ? 0 : s.tries + 1;
     const dp = kill ? dpOf(s.stage) + (boss ? m.trophy : 0) + (m.spare && rnd() < m.spare ? 1 : 0) : 0; s.dp += dp; s.stats.dp += dp;
-    const by = [...guard.by, ...(guard.critX < 1 && hits.some((h) => h.crit) ? ['critx'] : [])]; // 이번 공격을 막아 낸 특성
     s.stats.swings += hits.length;
     s.stats.top = Math.max(s.stats.top, dmg);
-    const out = { dmg, hp, kill, hits, crit: hits.some((h) => h.crit), gold, dp, by, each: Math.round(base), stage: s.stage, goal: false };
+    const out = { dmg, hp, kill, hits, crit: hits.some((h) => h.crit), gold, dp, each: Math.round(base), stage: s.stage, goal: false };
     if (kill) {
       if (s.stage === GOAL && !s.ended) { s.ended = true; out.goal = true; }
       s.stage = Math.min(LAST, s.stage + 1);
@@ -450,7 +408,7 @@
   const api = {
     KINDS: MATERIALS.length,
     MATERIALS, SHAPES, SHAPE, BRANCHES, SKILLS, SKILL, UP, MAX_LV, RACK, GOAL, LAST, CAP, HITS, beatSpeed, beatZone, DROP_FROM, safeRate, ODDS, BREAKS,
-    material, hpOf, foeHp, TRAITS, TRAIT_FROM, traitMax, traitsOf, foil, dpOf, dpBy, dummyTier, dummyRank, dummyName, gainOf, mods, matBase, attack, timeOf, critOf, critXOf, blowOf, hitsOf, moveOf, paceOf, BURST, speedOf, hitGold, KILL, matCost, enhCost, enhOdds,
+    material, hpOf, dpOf, dpBy, dummyTier, dummyRank, dummyName, gainOf, mods, matBase, attack, timeOf, critOf, critXOf, blowOf, hitsOf, moveOf, paceOf, BURST, speedOf, hitGold, KILL, matCost, enhCost, enhOdds,
     qualityOf, gradeOf, wipeCost, wipeGain, wipe, rankOf, reached, canLearn, learn, matSkill, matOpen, shapeOpen, fresh, revive, held, swords, hasRoom, spend, craft, swapRack, strike, enhance, meltValue, melt, fmt, ro,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

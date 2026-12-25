@@ -153,12 +153,12 @@
   let dummy = null, pieces = [];
   const heap = new T.Group(); scene.add(heap); // 잘린 조각들. 벤 사람 쪽을 앞으로 삼는다
   const wob = { x: 0, z: 0, vx: 0, vz: 0, y: 0, vy: 0, drop: false, q: new T.Quaternion(), r: new T.Quaternion() };
-  let traits = [], peek = null; // traits: 지금 서 있는 허수아비의 특성, peek: 모바일에서 눌러 본 아이콘과 닫힐 때
+
   function spawn(drop) {
     if (dummy) { scene.remove(dummy.root); Dummy.dispose(dummy.root); }
     dummy = Dummy.make(S.stage); scene.add(dummy.root);
     Object.assign(wob, { x: 0, z: 0, vx: 0, vz: 0, y: drop ? 4.2 : 0, vy: 0, drop });
-    dummy.root.position.y = wob.y; ui.foe(); traits = L.traitsOf(S); world.setTraits(traits); peek = null;
+    dummy.root.position.y = wob.y; ui.foe();
     world.setTier(L.dummyTier(S.stage), !drop); world.tie(!drop);
   }
   function clearPieces() { for (const p of pieces) { heap.remove(p.g); Dummy.dispose(p.g); } pieces = []; }
@@ -215,7 +215,7 @@
   }
 
   // ── 조준: 사거리 안에서 조준점이 닿은 것 ──
-  const at = new T.Vector3(), scr = new T.Vector3(), aim = { foe: false, use: null, trait: -1 }; // trait: 계기판의 몇 번째 특성 아이콘, use: 'anvil', 'furnace', 거치대 칸 번호
+  const at = new T.Vector3(), scr = new T.Vector3(), aim = { foe: false, use: null }; // use: 'anvil', 'furnace', 거치대 칸 번호
   const A = world.anvil, FIRE = world.furnace, { anvil: ANVIL, furnace: FURNACE, rack: RACK } = world.reachable, slotY = world.slots.map(({ g }) => g.getWorldPosition(new T.Vector3()).y);
   // 대장간 쪽 시선: 대장간 안쪽 좌표로 옮긴다. 방향도 같은 비율로 줄어서 닿는 거리는 그대로 나온다
   const inner = { o: new T.Vector3(), d: new T.Vector3() }, lookIn = ({ o, d }) => { world.hut.worldToLocal(inner.d.copy(o).add(d)); world.hut.worldToLocal(inner.o.copy(o)); inner.d.sub(inner.o); };
@@ -228,15 +228,6 @@
     lookIn({ o, d }); const near = (b, reach) => { const v = player.hit(b, inner); return v < reach ? v : Infinity; }, a = near(ANVIL, 2.7), f = S.hand ? near(FURNACE, 2.6) : Infinity, r = near(RACK, 3), m = Math.min(a, f, r);
     aim.use = m === Infinity ? null : m === a ? 'anvil' : m === f ? 'furnace' : 0;
     if (aim.use === 0) { const y = o.y + d.y * r; aim.use = slotY.reduce((b, v, i) => (Math.abs(v + 0.06 - y) < Math.abs(slotY[b] + 0.06 - y) ? i : b), 0); }
-    aim.trait = aim.foe || aim.use !== null ? -1 : traitAt({ o, d });
-  }
-  // 계기판에 걸린 특성 아이콘 가운데 이 시선이 닿는 것. 거리는 따지지 않는다
-  function traitAt({ o, d }) { world.plate.worldToLocal(inner.d.copy(o).add(d)); world.plate.worldToLocal(inner.o.copy(o)); inner.d.sub(inner.o); return world.plate.visible ? world.tiles.findIndex((t) => player.hit(t.box, inner) < Infinity) : -1; }
-  const tap = new T.Raycaster(), tapAt = (e) => { tap.setFromCamera({ x: (e.clientX / world.view.w) * 2 - 1, y: 1 - (e.clientY / world.view.h) * 2 }, camera); return traitAt({ o: tap.ray.origin, d: tap.ray.direction }); };
-  const iconAt = new T.Vector3();
-  function showTrait() {
-    if (peek && (time > peek.till || !traits[peek.i])) peek = null;
-    const i = peek ? peek.i : aim.trait, on = traits[i] && looking() && !paused; ui.trait(on ? traits[i] : null, on && toScreen(world.tiles[i].mesh.getWorldPosition(iconAt)));
   }
   // 숫자는 허수아비 곁의 한 점에 매달린다. 시점이 돌면 화면에서 따라 움직인다
   const beside = (face, side, y) => new T.Vector3(Math.cos(face) * side, y * (1 + L.dummyRank(ui.shown()) * 0.045), -Math.sin(face) * side);
@@ -255,7 +246,7 @@
     }
     const face = lock ? lock.face : Math.atan2(player.P.x, player.P.z), r = L.strike(S), n = r.hits.length, beat = mv.time * speed, spot = at.clone();
     const weigh = { great: 1.7, dagger: 0.6, rapier: 0.75 }[L.held(S).shape] || 1; // 무거운 칼일수록 화면이 크게 울리고 오래 멈칫한다
-    let sum = 0; world.foiled(r.by);
+    let sum = 0;
     // 한 타씩 차례로 터뜨린다. 연속 베기가 아니면 한 타뿐이다
     r.hits.forEach((h, i) => (i ? after(i * L.BURST, () => land(h, i)) : land(h, 0)));
     function land({ dmg, crit, tags }, i) {
@@ -314,7 +305,7 @@
     after(0.05, () => { const p = new T.Vector3(0, 1.3, 0.2).applyAxisAngle(UP, face); fx.chip(p, 60, chipCol, 2.8, { x: -0.4, y: 0.8 }); fx.coin(p, 6 + 2 * coinsFor(r.each), 1.25); fx.sparks(p, 40, metal ? '#ffb35c' : '#ffe9a8', 4.2); fx.shake(0.4); });
     save();
     after(1.5, () => {
-      const next = () => { spawn(true); refresh(); ui.call(`체력 ${L.fmt(L.foeHp(S))}`, L.dummyName(S.stage) + (traits.length ? `, 특성 ${traits.length}개` : ''), 1500); news(); };
+      const next = () => { spawn(true); refresh(); ui.call(`체력 ${L.fmt(L.hpOf(S.stage))}`, L.dummyName(S.stage), 1500); news(); };
       if (r.goal) { Snd.fanfare(); freeMouse(); ui.endModal(() => { next(); grabMouse(); }); } else next();
     });
   }
@@ -672,7 +663,7 @@
     for (const key in want) { const d = want[key] - ins[key]; far += Math.abs(d); ins[key] += Math.abs(d) < 0.3 ? d : d * k; }
     if (far > 0.001) world.frame(ins);
     world.update(real * pace, time);
-    aimCamera(real, fx.update(dt, time)); camera.updateMatrixWorld(); ui.place(toScreen); showTrait();
+    aimCamera(real, fx.update(dt, time)); camera.updateMatrixWorld(); ui.place(toScreen);
     world.renderer.render(scene, camera);
     if (dirty > 0 && (dirty -= real) <= 0) save();
   }
@@ -726,8 +717,7 @@
     if (e.pointerType !== 'touch') return; e.preventDefault(); Snd.wake(); document.activeElement?.blur?.();
     if (craft) return craftHit();
     if (bench || store) return leave(); // 메뉴 밖을 누르면 닫힌다
-    const i = tapAt(e); if (i >= 0) { peek = { i, till: time + 4 }; return Snd.click(); } // 특성 아이콘을 누르면 설명이 뜬다
-    peek = null; if (finger === null) { finger = e.pointerId; press(); } // 화면을 눌러도 공격한다
+    if (finger === null) { finger = e.pointerId; press(); } // 화면을 눌러도 공격한다
   });
   view.addEventListener('mousedown', (e) => {
     if (e.button || touchy) return; e.preventDefault(); Snd.wake(); document.activeElement?.blur?.();

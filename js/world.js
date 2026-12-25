@@ -137,21 +137,6 @@ window.World = (function () {
     return t;
   }
 
-  // ── 특성 아이콘 ── 무리마다 색이 같다. 24×24 칸에 그린 선
-  const SHIELD = 'M12 2.5l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10v-6z', TRAIT_ART = {
-    big: ['#d9483b', 'M12 20.500C4 14.500 2.500 11 3.500 8a4.500 4.500 0 0 1 8.500-1 4.500 4.500 0 0 1 8.500 1c1 3-.5 6.500-8.500 12.500zM12 9v6M9 12h6'],
-    critx: ['#c26f12', SHIELD + 'M12 7l1.400 3.600L17 12l-3.600 1.400L12 17l-1.400-3.600L7 12l3.600-1.400z'], critp: ['#c26f12', 'M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zM4 3.500l16 17'],
-    slash: ['#2c78b4', SHIELD + 'M8 15.500l8-8'], pierce: ['#2c78b4', SHIELD + 'M12 7v9M9 13.500l3 3 3-3'],
-    weak: ['#7d50c4', 'M5 5l7 6 7-6M5 13l7 6 7-6'], taste: ['#7d50c4', 'M7 4h10l4 6-9 11L3 10zM3 10h18M12 21l-3-11M12 21l3-11'],
-    wary: ['#23876a', 'M6 3h12M6 21h12M7.500 3c0 6 9 12 9 18M16.500 3c0 6-9 12-9 18'], adapt: ['#23876a', 'M12 3l9 4.500-9 4.500-9-4.500zM3 12l9 4.500 9-4.500M3 16.500 12 21l9-4.500'],
-  };
-  function traitCanvas(id) {
-    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), [color, d] = TRAIT_ART[id];
-    x.fillStyle = color; x.beginPath(); x.roundRect(4, 4, 120, 120, 26); x.fill(); x.lineWidth = 5; x.strokeStyle = '#fff'; x.stroke();
-    x.translate(20, 20); x.scale(88 / 24, 88 / 24); x.lineWidth = 2; x.lineCap = x.lineJoin = 'round'; x.stroke(new Path2D(d));
-    return c;
-  }
-
   // ── 배치 ──
   // 마당 가운데(CENTER)에서 시작한다. 허수아비는 원점에서 +Z(가운데)를, 대장간도 왼쪽에서 가운데를 바라본다
   const CENTER = [0, 3.55], YARD = { x: -1, z: 1.2, r: 7.6 };
@@ -394,21 +379,6 @@ window.World = (function () {
     const needle = new T.Group(); needle.position.set(0, 1.98, 0.095); needle.rotation.z = -REST;
     needle.add(solid([{ geo: new T.ConeGeometry(0.022, 0.4, 4), color: '#172322', m: M(0, 0.17, 0, 0, 0, 0, 1, 1, 0.3) }, { geo: cyl(0.045, 0.045, 0.02, 14), color: '#e5482d', m: M(0, 0, 0.01, Math.PI / 2) }]));
     gauge.add(dial, needle); scene.add(gauge);
-    // 특성 판: 눈금판 위에 얹은 널. 아래쪽은 손에 든 검에 가린다. 지금 허수아비의 특성 아이콘이 세 개씩 한 줄로 걸린다
-    const SIZE = 0.25, GAP = 0.28, plate = new T.Group(), slab = solid([{ geo: box(1, 1, 0.05), color: '#5a3820', m: M(0, 0, 0) }]), tiles = []; plate.add(slab); gauge.add(plate);
-    const inks = {}, ink = (id) => (inks[id] ||= (() => { const t = new T.CanvasTexture(traitCanvas(id)); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t; })());
-    let low = false; // low: 가로로 길고 낮은 화면. 위쪽은 체력 바에 가려서 판을 눈금판 오른쪽에 붙인다
-    const hang = () => plate.position.set(low ? 0.49 + slab.scale.x / 2 : 0, low ? 1.98 - slab.scale.y / 2 : 2.52, 0.075);
-    function setTraits(list) {
-      for (const t of tiles.splice(0)) { plate.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.dispose(); }
-      const rows = Math.ceil(list.length / 3); plate.visible = rows > 0; if (!rows) return;
-      slab.scale.set(Math.min(3, list.length) * GAP + 0.07, rows * GAP + 0.07, 1); slab.position.y = (rows * GAP + 0.07) / 2; hang();
-      list.forEach(({ id }, i) => {
-        const row = Math.floor(i / 3), n = Math.min(3, list.length - row * 3), x = ((i % 3) - (n - 1) / 2) * GAP, y = 0.035 + (rows - row - 0.5) * GAP;
-        const mesh = new T.Mesh(new T.PlaneGeometry(SIZE, SIZE), new T.MeshBasicMaterial({ map: ink(id), transparent: true, toneMapped: false })); mesh.position.set(x, y, 0.032); plate.add(mesh);
-        tiles.push({ id, mesh, pop: 0, box: [x - GAP / 2, y - GAP / 2, 0, x + GAP / 2, y + GAP / 2, 0.05] }); // box: 조준할 수 있는 범위. 널의 좌표다
-      });
-    }
     const rope = new T.Mesh(undefined, new T.MeshLambertMaterial({ color: '#8b6a3c' }));
     rope.castShadow = true; scene.add(rope);
     const HOME = GAUGE.slice(0, 2);
@@ -438,7 +408,7 @@ window.World = (function () {
       camera.setViewOffset(w, h, (view.right - view.left) / 2, (view.bottom - view.top) / 2, w, h);
     }
     let dpr = Math.min(devicePixelRatio || 1, small ? 1.75 : 2);
-    function resize(w, h) { Object.assign(view, { w, h }); setGauge(w < h); low = h < 700 && w / h > 1.7; hang(); renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); fit(); }
+    function resize(w, h) { Object.assign(view, { w, h }); setGauge(w < h); renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); fit(); }
     function frame(o) { Object.assign(view, o); fit(); } // 패널이 가린 폭(left, right, bottom, top)과 화각(fov)
 
     function paint() {
@@ -473,7 +443,7 @@ window.World = (function () {
         if (nd.hold > 0 && (nd.hold -= dt) <= 0) needleTo(REST, 0.2, 0, 0.06);
       }
       needle.rotation.z = -nd.a;
-      for (const t of tiles) { t.pop *= Math.exp(-dt * 7); t.mesh.scale.setScalar(1 + 0.35 * t.pop); t.mesh.position.z = 0.032 + 0.05 * t.pop; }
+
       // 느린 기기에서는 해상도를 낮춘다
       slow += ((dt > 0.042 ? 1 : -1) - slow) * 0.01;
       if (slow > 0.5 && dpr > 1) { dpr = Math.max(1, dpr - 0.35); slow = -0.5; renderer.setPixelRatio(dpr); renderer.setSize(view.w, view.h, false); }
@@ -489,10 +459,10 @@ window.World = (function () {
       tree: TREE, // 감나무 밑동 [x, z]
       flare: () => { flame = 1; },
       measure: (ratio, hold, on) => { if (!on) nd.a = REST; needleTo(gaugeAngle(ratio), 0.12, 0.075, 0.1, ratio < 1 ? GA[1] - 0.01 : 9); nd.hold = hold; }, // 계기판: 때릴 때마다 맨 아래에서 다시 올라와 그 값에서 잠깐 떨다가 돌아온다. on: 연속 베기의 둘째 타부터는 있던 데서 이어 오른다. 썰지 못한 한 방은 떨려도 빨간 칸에 들어가지 않는다
-      setTraits, plate, tiles, foiled: (ids) => { for (const t of tiles) if (ids.includes(t.id)) t.pop = 1; }, // 특성이 공격을 막아 내면 그 아이콘이 튀어나온다
+
       tie: (on) => { rope.visible = on; }, // 허수아비가 없는 동안에는 줄도 없다
     };
   }
 
-  return { TRAIT_ART, create, merge, M, box, cyl, rock };
+  return { create, merge, M, box, cyl, rock };
 })();

@@ -43,7 +43,7 @@ window.UI = (function () {
     // ── 허수아비 체력 ──
     let foeStage = 1, foeMax = 100;
     const hpText = (now, max) => { $('hpText').textContent = `${f(now)} / ${f(max)}`; };
-    function foe() { foeStage = S.stage; foeMax = L.foeHp(S); $('foeName').textContent = `${foeStage}단계 · ${L.dummyName(foeStage)}`; hpHeal(); }
+    function foe() { foeStage = S.stage; foeMax = L.hpOf(foeStage); $('foeName').textContent = `${foeStage}단계 · ${L.dummyName(foeStage)}`; hpHeal(); }
     // dmg: 이번 공격에서 지금까지 들어간 데미지, before: 바로 앞 타까지의 데미지
     function hpHit(dmg, hp, before = 0) {
       const left = Math.max(0, 1 - dmg / hp), a = $('hpFill'), b = $('hpLag');
@@ -69,18 +69,11 @@ window.UI = (function () {
     }
     function place(toScreen) { for (const { d, v, half } of floats) { const p = toScreen(v), w = innerWidth; d.style.visibility = p ? '' : 'hidden'; if (p) d.style.transform = `translate(${(p[0] > 0 && p[0] < w ? Math.max(half, Math.min(w - half, p[0])) : p[0]).toFixed(1)}px, ${p[1].toFixed(1)}px)`; } }
 
-    // 계기판의 특성 아이콘을 조준하면 그 위에 뜨는 설명. p는 아이콘의 화면 자리
-    function trait(t, p) {
-      hide('trait', !t || !p); if (!t || !p) return;
-      const e = $('trait'), [color, d] = World.TRAIT_ART[t.id]; put(e, `<svg viewBox="0 0 24 24" aria-hidden="true" style="background:${color}"><path d="${d}"/></svg><p><b>${t.name}</b>${t.text}</p>`);
-      const half = e.offsetWidth / 2 + 10; e.style.left = Math.max(half, Math.min(innerWidth - half, p[0])) + 'px'; e.style.top = p[1] + 'px'; e.classList.toggle('under', p[1] < e.offsetHeight + 40);
-    }
-
     // ── 매 프레임: 무엇을 보고 있는가에 따라 띄울 것 ──
     function tick({ aim, auto, bench, craft, sure, inspect, attack, way, place }) {
       const walk = !bench && !craft, ask = walk && !touch() && !auto && !inspect, menu = bench || craft || isOpen();
       $('foe').classList.toggle('on', walk && aim.foe);
-      $('cross').hidden = !walk; $('cross').className = aim.foe ? 'foe' : aim.use !== null || aim.trait >= 0 ? 'use' : '';
+      $('cross').hidden = !walk; $('cross').className = aim.foe ? 'foe' : aim.use !== null ? 'use' : '';
       document.body.classList.toggle('look', !!inspect);
       hide('auto', !touch() || menu || S.stage < 3); for (const id in nav) nav[id].setAttribute('aria-current', id === place);
       hide('look', menu || !S.hand); $('look').setAttribute('aria-pressed', !!inspect);
@@ -100,8 +93,7 @@ window.UI = (function () {
     $('info').addEventListener('click', (e) => { if (e.target.closest('button')) act.inspect(); });
     $('prompt').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; FX.Sound.wake(); act[b.dataset.do](); b.blur(); });
 
-    const way = (mv) => (mv.pierce ? '찌르기' : '베기'); // 허수아비의 베기 저항과 찌르기 저항이 가리는 것
-    const spec = (m, sw) => [['치명타 확률', pct(L.critOf(sw, m))], ['치명타 데미지', pct(L.critXOf(m, sw))], [`공격(${way(L.SHAPE[sw.shape].move)})`, `${L.SHAPE[sw.shape].move.name} ${pct(L.blowOf(sw, m))}${L.hitsOf(sw, m) > 1 ? ` × ${L.hitsOf(sw, m)}` : ''}`]];
+    const spec = (m, sw) => [['치명타 확률', pct(L.critOf(sw, m))], ['치명타 데미지', pct(L.critXOf(m, sw))], ['공격', `${L.SHAPE[sw.shape].move.name} ${pct(L.blowOf(sw, m))}${L.hitsOf(sw, m) > 1 ? ` × ${L.hitsOf(sw, m)}` : ''}`]];
     const dl = (rows) => `<dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
 
     // ── 무기 정보창 (살펴보기) ──
@@ -148,7 +140,7 @@ window.UI = (function () {
         : `<button ${at} class="lock"><img src="${thumb({ mat: 0, shape: 'great' })}" alt="" draggable="false"><span>???</span><b>스킬트리에서 해금</b></button>`;
     }), '', CHEV);
     // 형태 자체의 값이다. 스킬은 뺐다
-    const formStats = (s) => `<dl><dt>공격력</dt><dd>${pct(s.atk)}</dd><dt>공격 속도</dt><dd>${(1 / s.move.time).toFixed(1)}</dd><dt>치명타</dt><dd>${pct(s.move.sure ? 1 : s.crit)}</dd></dl><p><b>${s.move.name} ${pct(s.move.x)}${s.move.hits > 1 ? ` × ${s.move.hits}` : ''}</b>${s.move.name === way(s.move) ? '' : way(s.move) + ' 공격. '}${s.move.desc}</p>`;
+    const formStats = (s) => `<dl><dt>공격력</dt><dd>${pct(s.atk)}</dd><dt>공격 속도</dt><dd>${(1 / s.move.time).toFixed(1)}</dd><dt>치명타</dt><dd>${pct(s.move.sure ? 1 : s.crit)}</dd></dl><p><b>${s.move.name} ${pct(s.move.x)}${s.move.hits > 1 ? ` × ${s.move.hits}` : ''}</b>${s.move.desc}</p>`;
     const forms = () => reel(L.SHAPES.map((s, i) => { const open = L.shapeOpen(S, s.id); return `<button type="button" data-do="shape" data-v="${i}" class="${open ? '' : 'shut'}"><img src="${thumb({ mat: pickMat, shape: s.id })}" alt="" draggable="false"><span>${s.name}</span>${formStats(s)}${open ? '' : '<b>스킬트리에서 해금</b>'}</button>`; }), 'wide', '');
     // 고른 것을 가운데로 민다
     const picked = () => (step === 'shape' ? pickForm : pickMat);
@@ -361,7 +353,7 @@ window.UI = (function () {
 
     return {
       kbd, set(s) { S = s; shownGold = s.gold; lastBody = ''; tab = 'up'; pickForm = 0; sel = redraw = turnPage = null; Tree.forget(); close(); forge(false); },
-      refresh() { purse(); panel(); }, foe, shown: () => foeStage, hpHit, hpHeal, call, number, place, trait, tick, panel, show, slide, tickGold, newMaterial,
+      refresh() { purse(); panel(); }, foe, shown: () => foeStage, hpHit, hpHeal, call, number, place, tick, panel, show, slide, tickGold, newMaterial,
       forge, beat, pips, auto, skillModal, menuModal, toSkills, turn, treeOpen: () => !!redraw, menuOpen: () => !!turnPage, tab: () => tab, swordModal, pauseModal, endModal, isOpen, escape, hotkey,
     };
   }

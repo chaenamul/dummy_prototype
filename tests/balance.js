@@ -1,7 +1,7 @@
 // 규칙 검사 + 자동 플레이로 진행 속도 재기.  실행: node tests/balance.js
 const assert = require('node:assert');
 const L = require(process.env.LOGIC || '../js/logic.js');
-const start = L.fresh; L.fresh = () => ({ ...start(), seed: 0 }); // 특성 검사 말고는 특성 없이 잰다 (씨앗이 0이면 특성이 없다)
+
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 // ── 규칙 ──
@@ -78,13 +78,13 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
   const mk = (sw, skills, over = {}) => { const s = L.fresh(); Object.assign(s, { stage: 61, skills }, over); s.hand = { id: 1, name: '', grade: '', mat: 9, shape: 'long', q: 1, lv: 0, ...sw }; return s; };
   const ratio = (sw, skills, over, rnd = 0.5) => { const go = (k) => L.strike(mk(sw, k, over), () => rnd); return go(skills).dmg / go({}).dmg; }, is = (a, b) => assert(Math.abs(a - b) < 1e-6, `${a} ${b}`);
   is(ratio({}, { long2: 2 }), 1.2); is(ratio({ shape: 'dagger' }, { long2: 2 }), 1); is(ratio({ shape: 'dagger' }, { dagger2: 2 }), 1.5); is(ratio({ shape: 'great' }, { great2: 1 }), 1.25); is(ratio({ shape: 'great' }, { great4: 1 }, {}, 0.01), 3.3 / 3);
-  is(ratio({}, { plain: 1 }), 1.1); is(ratio({}, { plain: 5 }, {}, 0.01), 1); is(ratio({}, { brave: 5 }), 1); { let seed = 1; while (!L.traitsOf({ seed, stage: 61 }).length) seed++; is(ratio({}, { brave: 1 }, { seed }), 1.1); }
+  is(ratio({}, { plain: 1 }), 1.1); is(ratio({}, { plain: 5 }, {}, 0.01), 1); is(ratio({}, { brave: 5 }), 1); is(ratio({ lv: 10 }, { brave: 3 }), 1.3);
   is(ratio({}, { gem: 1 }), 1.1); is(ratio({ mat: 6 }, { iron: 1, gem: 3 }), 1.1); is(ratio({ mat: 13 }, { star: 1 }), 1.1); is(ratio({}, { hunt: 1 }, { stage: 60 }), 1.2); is(ratio({}, { hunt: 1 }), 1);
   is(ratio({}, { grit: 5 }, { tries: 10 }), 1.5); is(ratio({}, { grit: 5 }, { tries: 99 }), 2); is(ratio({}, { long4: 1 }, { combo: 2 }), 1.5); is(ratio({}, { long4: 1 }, { combo: 1 }), 1);
   is(ratio({ shape: 'saber' }, { saber3: 1, saber4: 1 }), 1.2 * 1.05); is(ratio({ shape: 'rapier' }, { rapier5: 1 }), 1.5); is(ratio({ shape: 'rapier' }, { rapier5: 1 }, { first: false }), 1); is(ratio({ shape: 'rapier' }, { rapier3: 1 }), 3.3 / 3);
   assert(L.critOf({ shape: 'dagger' }, L.mods({ dagger3: 2 })) === 0.25 && L.critOf({ shape: 'rapier' }, L.mods({})) === 1); is(L.speedOf({ shape: 'great' }, L.mods({ great3: 1, speed: 1 })) / L.speedOf({ shape: 'great' }, L.mods({})), 1.08 * 1.05);
   const pay = (sw, skills, over, rnd = 0.5) => { const s = mk(sw, skills, over), r = L.strike(s, () => rnd); return [r.gold / L.hitGold(r.stage), s.dp]; }, kill = { stage: 4, first: false };
-  is(pay({ shape: 'dagger' }, { dagger5: 1 })[0], 1.2); is(pay({}, { hazard: 1 })[0], 1); { let seed = 1; while (!L.traitsOf({ seed, stage: 61 }).length) seed++; is(pay({}, { hazard: 1 }, { seed })[0], 1.3); } is(pay({}, { critgold: 1 }, {}, 0.01)[0], 1.5); is(pay({}, { vein: 5 }, {}, 0.09)[0], 10);
+  is(pay({ shape: 'dagger' }, { dagger5: 1 })[0], 1.2); is(pay({}, { hazard: 1 }, { stage: 61 })[0], 1); is(pay({}, { hazard: 1 }, { stage: 60 })[0], 1.5); is(pay({}, { critgold: 1 }, {}, 0.01)[0], 1.5); is(pay({}, { vein: 5 }, {}, 0.09)[0], 10);
   assert.deepEqual(pay({}, { bounty: 1, trophy: 2 }, kill), [21, 5]); is(pay({ shape: 'great' }, { great5: 2 }, kill)[0], 21); is(pay({}, { great5: 2 }, kill)[0], 11);
   const M = L.mods, sw = { mat: 3, lv: 12 }, o0 = L.enhOdds(sw, M({})), o1 = L.enhOdds(sw, M({ guard: 5, brace: 4 })); is(o1.brk, o0.brk / 2); is(o1.stay / (o1.stay + o1.drop), 0.4); is(o1.ok + o1.brk + o1.drop + o1.stay, 1);
   is(L.enhCost(sw, M({ safe: 4 }), true) / L.enhCost(sw, M({}), true) > 0.67 && 1, 1); assert.equal(L.matCost(3, M({ bargain: 2 })), Math.ceil(L.matCost(3) * 0.9));
@@ -152,32 +152,12 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
   assert(L.revive({ v: 2, gold: 1e30, stage: 5 }).gold <= 300 * L.hitGold(5));
   const bad = L.revive({ v: 2, gold: 'x', stage: 1e9, hand: { shape: '??' }, rack: 'no', offer: ['nope'] });
   assert(bad.gold === 0 && bad.stage === L.LAST && bad.hand === null && bad.rack.length === 5 && bad.dp >= 0);
-  const v10 = L.revive({ v: 10, stage: 20, xp: 300, taken: 9, sp: 4, known: 1, hand: { id: 1, shape: 'great', mat: 1, q: 1, lv: 0 }, skills: { m1: 1, dagger: 1, saber: 1, great: 1, luck: 3, power: 5 } }); assert(v10.dp === L.dpBy(20) - 4 && v10.seed > 0); assert.deepEqual(v10.skills, { m1: 1, dagger: 1, saber: 1, great: 1 });
+  const v10 = L.revive({ v: 10, stage: 20, xp: 300, taken: 9, sp: 4, known: 1, hand: { id: 1, shape: 'great', mat: 1, q: 1, lv: 0 }, skills: { m1: 1, dagger: 1, saber: 1, great: 1, luck: 3, power: 5 } }); assert(v10.dp === L.dpBy(20) - 4); assert.deepEqual(v10.skills, { m1: 1, dagger: 1, saber: 1, great: 1 });
   // 11판의 특수 공격 스킬은 그 자리의 새 스킬이 된다
   assert.deepEqual(L.revive({ v: 11, seed: 5, skills: { normal: 2, special: 3, spgold: 1, great4: 1 } }).skills, { great4: 1, plain: 2, brave: 3, hazard: 1 });
-  // 12판은 찍은 스킬, 남은 DP, 특성의 씨앗을 그대로 읽고, 없는 스킬과 넘치는 레벨은 버린다
-  const v11 = L.revive({ v: 12, seed: 77, dp: 1, skills: { power: 2, crit: 99, nope: 3 }, opts: { vol: 0.3, sens: 99 } }); assert(v11.seed === 77 && v11.dp === 1 && v11.skills.power === 2 && v11.skills.crit === 5 && !('nope' in v11.skills) && v11.opts.vol === 0.3 && v11.opts.sens === 3);
+  // 12판은 찍은 스킬과 남은 DP를 그대로 읽고, 없는 스킬과 넘치는 레벨은 버린다
+  const v11 = L.revive({ v: 12, dp: 1, skills: { power: 2, crit: 99, nope: 3 }, opts: { vol: 0.3, sens: 99 } }); assert(v11.dp === 1 && v11.skills.power === 2 && v11.skills.crit === 5 && !('nope' in v11.skills) && v11.opts.vol === 0.3 && v11.opts.sens === 3);
 }
-{
-  // 특성: 9단계부터 붙고, 갈수록 많아지고, 대장은 하나 더 붙을 수 있다. 같은 무리끼리는 함께 나오지 않는다
-  const of = Object.fromEntries(L.TRAITS.map((t) => [t.id, t.of])), most = {}, seen = new Set();
-  for (let seed = 1; seed <= 300; seed++) for (let stage = 1; stage <= 90; stage++) {
-    const t = L.traitsOf({ seed, stage }), max = L.traitMax(stage); assert(t.length <= max && t.length >= max - 2 && new Set(t.map((x) => of[x.id])).size === t.length); most[stage] = Math.max(most[stage] || 0, t.length); for (const x of t) seen.add(x.id);
-    if (stage % 30 === 0) assert.deepEqual(t, L.traitsOf({ seed, stage }), '다시 열어도 같다');
-  }
-  assert(seen.size === L.TRAITS.length && L.traitsOf({ seed: 0, stage: 60 }).length === 0); for (let n = 1; n <= 90; n++) { assert(most[n] === L.traitMax(n)); if (n > 9 && n % 4 === 0) assert.equal(most[n], most[n - 1] + 1); else if (n > 9 && n % 4 !== 1) assert.equal(most[n], most[n - 1]); }
-  // 그 특성 하나만 붙은 허수아비를 찾아 효과를 잰다
-  const only = (id, from = 9) => { for (let stage = from; stage < 60; stage++) for (let seed = 1; seed < 3000; seed++) { const t = L.traitsOf({ seed, stage }); if (t.length === 1 && t[0].id === id) return { seed, stage, t: t[0] }; } };
-  const mk = (sw, over) => Object.assign(L.fresh(), { stage: 20, first: false, hand: { id: 1, name: '', grade: '', mat: 1, shape: 'long', q: 1, lv: 0, ...sw } }, over), one = (sw, over, rnd) => L.strike(mk(sw, over), () => rnd);
-  const cut = (id, sw, over = {}, rnd = 0.5) => { const { seed, stage, t } = only(id), a = one({ mat: 9, ...sw }, { stage, ...over, seed }, rnd), b = one({ mat: 9, ...sw }, { stage, ...over, seed: 0 }, rnd); return [a.dmg / b.dmg, t, a, b]; };
-  const less = (id, sw, over, rnd) => { const [k, t, a] = cut(id, sw, over, rnd); assert(Math.abs(k - (1 - t.x)) < 1e-3 && a.by.includes(id), `${id} ${k}`); }, same = (id, sw, over, rnd) => { const [k, , a] = cut(id, sw, over, rnd); assert(k === 1 && !a.by.length, `${id} ${k}`); };
-  { const [, t, a, b] = cut('big', {}); assert(Math.abs(a.hp / b.hp - 1 - t.x) < 1e-9 && a.dmg === b.dmg); }
-  less('critx', {}, {}, 0.01); same('critx', {}); { const [, , a, b] = cut('critp', {}, {}, 0.03); assert(!a.crit && b.crit); } { const [, , a] = cut('critp', { shape: 'rapier' }, {}, 0.99); assert(a.crit, '반드시 치명타인 찌르기에는 통하지 않는다'); }
-  for (const shape of ['long', 'dagger', 'saber', 'great']) { less('slash', { shape }); same('pierce', { shape }); } same('slash', { shape: 'rapier' }); less('pierce', { shape: 'rapier' });
-  { const n = only('weak').t.n; less('weak', { lv: n - 1 }); same('weak', { lv: n }); assert(only('weak', 40).t.n > n); } { const n = only('taste').t.n; less('taste', { q: n - 0.01 }); same('taste', { q: n }); }
-  { const { n } = only('wary').t; less('wary', {}, { tries: n - 1 }); same('wary', {}, { tries: n }); } { const { x } = only('adapt').t, k = (tries) => cut('adapt', {}, { tries })[0]; assert(k(0) === 1 && Math.abs(k(4) - (1 - 4 * x)) < 1e-3 && Math.abs(k(50) - (1 - 10 * x)) < 1e-3); }
-}
-
 {
   // 제작 막대: 성공해야만 빨라지고, 처음 30%의 재료까지는 칸이 그대로다가 마지막 재료에서 절반이 된다
   assert(L.beatSpeed([0.1, 0.1]) === L.beatSpeed([])); for (let n = 1; n < 5; n++) assert(L.beatSpeed(Array(n).fill(0.4)) > L.beatSpeed(Array(n - 1).fill(1)));
@@ -191,7 +171,7 @@ function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) 
 
 // cap(재료): 이 강화 단계까지만 올리고 그 뒤로는 다음 재료값을 모은다. farm: 골드는 단검으로 바꿔 들고 번다
 function play(seed, skill, cap, farm) {
-  const R = rng(seed), s = { ...L.fresh(), seed };
+  const R = rng(seed), s = L.fresh();
   let t = 25, near = true; // near: 모루 앞에 있는가
   const at = [], brk = [], tierAt = [], lvAt = [];
   const scores = () => Array.from({ length: L.HITS }, () => (R() < skill ? 1 : R() < 0.7 ? 0.6 : 0.2));
@@ -216,8 +196,8 @@ function play(seed, skill, cap, farm) {
       L.enhance(s, safe, R); t += 1; perks(); continue;
     }
     walk(false);
-    const x = L.SHAPE[sw.shape], a = L.attack(sw, m) * L.foil(s, sw).x * L.blowOf(sw, m) * L.hitsOf(sw, m) * (s.first ? m.first : 1), stage = s.stage;
-    t += farm && a * (x.move.sure ? 1 : L.critXOf(m, sw)) < L.foeHp(s) ? L.SHAPE.dagger.move.time * m.time : L.paceOf(sw, m);
+    const x = L.SHAPE[sw.shape], a = L.attack(sw, m) * L.blowOf(sw, m) * L.hitsOf(sw, m) * (s.first ? m.first : 1), stage = s.stage;
+    t += farm && a * (x.move.sure ? 1 : L.critXOf(m, sw)) < L.hpOf(s.stage) ? L.SHAPE.dagger.move.time * m.time : L.paceOf(sw, m);
     if (R() < 0.05) continue; // 빗나감
     if (L.strike(s, R).kill) { at[stage] = t; t += 2.2; }
     perks();
