@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>검 모델 모음</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@500;700;800&display=swap">
+<style>
+@font-face { font-family: "SB Aggro"; src: url(fonts/SBAggroM.woff) format("woff"); font-weight: 500; font-display: swap; }
+:root { color-scheme: dark; --pine: #0f3f40; --deep: #0a2c2e; --lift: #17595a; --line: #2b7371; --text: #f3f8f3; --soft: #a9cfc7; --straw: #f7cb57; --red: #ec4c2c; --disp: "SB Aggro", "Gothic A1", "Malgun Gothic", sans-serif; font-synthesis: none; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--deep); color: var(--text); font: 500 15px/1.5 "Gothic A1", "Malgun Gothic", sans-serif; word-break: keep-all; display: grid; grid-template-columns: minmax(320px, 40vw) minmax(0, 1fr); }
+h1, h2, p { margin: 0; font-weight: 500; } h1, h2, button, .no { font-family: var(--disp); }
+button { font-size: 15px; color: var(--text); background: var(--lift); border: 0; border-radius: 8px; min-height: 40px; padding: 6px 14px; cursor: pointer; }
+button:hover { filter: brightness(1.12); } button.go { background: var(--red); color: #fff; }
+:focus-visible { outline: 3px solid var(--straw); outline-offset: 2px; }
+input, textarea { width: 100%; font: inherit; color: var(--text); background: var(--deep); border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; resize: vertical; }
+/* 왼쪽: 고른 검을 크게 */
+#show { position: sticky; top: 0; height: 100vh; background: var(--pine); }
+#big { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; } #big:active { cursor: grabbing; }
+#cap { position: absolute; left: 24px; right: 24px; bottom: 22px; pointer-events: none; }
+#cap h2 { font-size: 30px; line-height: 1.2; } #cap .no { color: var(--straw); font-size: 15px; } #cap p { color: var(--soft); max-width: 46ch; }
+/* 오른쪽: 목록 */
+main { padding: 26px clamp(16px, 3vw, 40px) 60px; }
+header { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; justify-content: space-between; margin-bottom: 8px; } h1 { font-size: 28px; line-height: 1.2; }
+header div { display: flex; gap: 8px; } .how { color: var(--soft); max-width: 62ch; margin-bottom: 18px; }
+ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+li { display: grid; grid-template-columns: 62px minmax(150px, 0.8fr) minmax(0, 1.5fr); gap: 14px; align-items: center; background: var(--pine); border-radius: 10px; padding: 12px 14px; border: 2px solid transparent; }
+li.on { border-color: var(--straw); } li.off { opacity: .45; }
+.ord { display: grid; gap: 5px; justify-items: center; } .ord input { text-align: center; font: 500 20px/1 var(--disp); padding: 8px 2px; appearance: textfield; -moz-appearance: textfield; } .ord input::-webkit-inner-spin-button { display: none; }
+.ord div { display: flex; gap: 4px; } .ord button { min-height: 30px; width: 29px; padding: 0; font-size: 13px; }
+.pic { display: block; width: 100%; background: none; padding: 0; min-height: 0; border-radius: 8px; } .pic canvas { width: 100%; display: block; border-radius: 8px; } .pic span { display: block; color: var(--soft); font: 500 13px/1.3 var(--disp); }
+.fields { display: grid; gap: 6px; grid-template-columns: 1fr 1fr; } .fields label { display: grid; gap: 2px; font-size: 13px; line-height: 1.3; color: var(--soft); } .fields label:nth-child(2) { grid-column: 1 / -1; } .fields input, .fields textarea { font-size: 15px; } .fields textarea { min-height: 38px; field-sizing: content; }
+.fields .cut { align-self: end; justify-self: end; grid-row: 1; grid-column: 2; min-height: 36px; }
+#said { position: fixed; right: 24px; bottom: 24px; background: var(--straw); color: #22301a; border-radius: 8px; padding: 10px 16px; font-family: var(--disp); }
+@media (max-width: 900px) {
+  body { display: block; } #show { height: 44vh; z-index: 2; } #cap { left: 16px; bottom: 10px; } #cap h2 { font-size: 21px; } #cap p { display: none; }
+  li { grid-template-columns: 58px minmax(0, 1fr); } .fields { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+<section id="show"><canvas id="big" aria-label="고른 검"></canvas><div id="cap"><span class="no"></span><h2></h2><p></p></div></section>
+<main>
+  <header><h1>검 모델 모음</h1><div><button id="reset" type="button">처음 값으로</button><button id="copy" class="go" type="button">목록 복사</button></div></header>
+  <p class="how">지금 게임에 들어간 검입니다. 순서 칸에 숫자를 적으면 그 자리로 옮겨 갑니다. 고친 내용은 이 브라우저에 남습니다. 다 고친 뒤 '목록 복사'를 눌러 대화창에 붙여 넣어 주세요.</p>
+  <ol id="list"></ol>
+</main>
+<p id="said" role="status" hidden></p>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script src="js/logic.js"></script>
+<script src="js/world.js"></script>
+<script src="js/forms.js"></script>
+<script src="js/sword.js"></script>
+<script>
+(function () {
+  'use strict';
+  const T = THREE, $ = (q, at = document) => at.querySelector(q), KEY = 'slaythedummy.swords.v4', esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // no: 모델 번호. 이름과 순서를 바꿔도 그대로다
+  const start = () => Logic.SWORDS.map(({ id, name, move }) => ({ id, no: Forms.FORM[id].no, name, hit: move.desc, dmg: Logic.hitText(id), area: Logic.areaText(id) + (move.note ? `. ${move.note}` : ''), off: false })); // 게임에 들어간 값에서 시작한다
+  let rows = start(), pick = rows[0].id;
+  try { const old = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(old)) { const by = Object.fromEntries(old.map((r, i) => [r.id, { ...r, i }])); rows = start().map((r, i) => ({ ...r, ...(by[r.id] || { i }), no: r.no })).sort((a, b) => a.i - b.i); } } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch {} };
+  const say = (t) => { const e = $('#said'); e.textContent = t; e.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => (e.hidden = true), 2600); };
+
+  // ── 3D ──
+  const canvas = $('#big'), renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  const studio = World.studioOf(renderer), scene = new T.Scene(), cam = new T.PerspectiveCamera(26, 1, 0.1, 50); Sword.init(studio); scene.environment = studio;
+  for (const [c, i, x, y, z] of [['#ffffff', 2.2, 2, 4, 4], ['#fff6e2', 3.4, 0.4, 3, 4], ['#ffffff', 1.4, 3, 0.4, 4], ['#bfe3ff', 1.2, -4, 1, 2]]) { const l = new T.DirectionalLight(c, i); l.position.set(x, y, z); scene.add(l); }
+  scene.add(new T.AmbientLight('#ffffff', 0.5));
+  function backdrop() { const c = document.createElement('canvas'); c.width = 256; c.height = 512; const x = c.getContext('2d'), g = x.createRadialGradient(128, 215, 0, 128, 215, 330); g.addColorStop(0, '#2a7674'); g.addColorStop(1, '#0c3436'); x.fillStyle = g; x.fillRect(0, 0, 256, 512); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
+  // 검 하나(쌍검은 두 자루)를 가운데로 옮겨 담는다
+  function model(id) {
+    const f = Forms.FORM[id], hold = new T.Group(), all = [];
+    for (const s of f.pair ? [-1, 1] : [0]) { const g = Sword.build({ shape: id, lv: 0 }); if (s) { g.rotation.z = -s * 0.34; g.position.set(s * 0.12, 0, s * 0.03); if (s > 0) g.rotation.y = Math.PI; g.rotation.z *= s > 0 ? -1 : 1; } all.push(g); hold.add(g); Sword.tick(g, 0); }
+    hold.updateMatrixWorld(true);
+    const b = new T.Box3().setFromObject(hold), c = b.getCenter(new T.Vector3()), size = b.getSize(new T.Vector3()), out = new T.Group();
+    hold.position.set(-c.x, -c.y, 0); out.add(hold);
+    return { out, all, size, free: () => all.forEach((g) => { for (const m of g.userData.floats) if (m.userData.keep) m.geometry.dispose(); Sword.dispose(g); }) };
+  }
+  const W = 420, H = 150, pics = {};
+  function snap(id) { // 목록에 놓을 작은 그림
+    const m = model(id), c = document.createElement('canvas'), k = Math.min(1.85, 2.6 / m.size.y, 0.92 / m.size.x); c.width = W * 1.5; c.height = H * 1.5;
+    m.out.rotation.set(0, 0.32, 0); const turn = new T.Group(); turn.rotation.z = -Math.PI / 2; turn.scale.setScalar(k); turn.add(m.out); scene.add(turn);
+    const o = new T.OrthographicCamera(-W / H / 2, W / H / 2, 0.5, -0.5, -5, 5); renderer.render(scene, o);
+    c.getContext('2d').drawImage(renderer.domElement, 0, 0, c.width, c.height); scene.remove(turn); m.free(); return c;
+  }
+  renderer.setPixelRatio(1); renderer.setSize(W * 2, H * 2, false); scene.background = new T.Color('#174f50'); for (const f of Forms.LIST) pics[f.id] = snap(f.id); scene.background = backdrop();
+
+  let now = null, yaw = 0.4, pitch = 0, zoom = 1, idle = 0;
+  function show(id) {
+    if (now) { scene.remove(now.out); now.free(); }
+    pick = id; now = model(id); scene.add(now.out); zoom = 1; pitch = 0; yaw = 0.4; idle = 0;
+    for (const li of document.querySelectorAll('#list li')) li.classList.toggle('on', li.dataset.id === id); caption();
+  }
+  function caption() { const r = rows.find((q) => q.id === pick); $('#cap .no').textContent = `모델 ${r.no}번`; $('#cap h2').textContent = r.name || '이름 없음'; $('#cap p').textContent = r.hit; }
+  const clock = new T.Clock(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function frame() {
+    const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime, w = canvas.clientWidth, h = canvas.clientHeight, pr = Math.min(2, devicePixelRatio);
+    if (canvas.width !== Math.round(w * pr) || canvas.height !== Math.round(h * pr)) { renderer.setPixelRatio(pr); renderer.setSize(w, h, false); }
+    if (!still && (idle += dt) > 0) yaw += dt * 0.5;
+    if (now) {
+      const wide = w > h, fit = wide ? Math.max(now.size.x * 1.15, (now.size.y * h) / w) : Math.max(now.size.y, (now.size.x * h) / w); // 가로로 긴 칸에서는 눕혀 보여 준다
+      now.out.rotation.set(0, 0, 0); now.out.rotateX(pitch); if (wide) now.out.rotateZ(-Math.PI / 2); now.out.rotateY(yaw); now.out.position.y = fit * (wide ? 0.06 : 0.07);
+      cam.aspect = w / h; cam.position.set(0, 0, (fit * 0.62 * zoom) / Math.tan((cam.fov * Math.PI) / 360)); cam.updateProjectionMatrix();
+      Sword.auraTime.value = t; for (const g of now.all) Sword.tick(g, t); renderer.render(scene, cam);
+    }
+    requestAnimationFrame(frame);
+  }
+  let drag = null;
+  canvas.addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => { if (!drag) return; const dx = e.clientX - drag[0], dy = e.clientY - drag[1]; drag = [e.clientX, e.clientY]; idle = -3; if (canvas.clientWidth > canvas.clientHeight) { yaw += dy * 0.01; } else { yaw += dx * 0.01; pitch = Math.max(-1.3, Math.min(1.3, pitch + dy * 0.008)); } });
+  for (const k of ['pointerup', 'pointercancel']) canvas.addEventListener(k, () => (drag = null));
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom = Math.max(0.3, Math.min(1.6, zoom * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+
+  // ── 목록 ──
+  const list = $('#list');
+  function draw() {
+    list.innerHTML = rows.map((r, i) => `<li data-id="${r.id}" class="${r.off ? 'off' : ''} ${r.id === pick ? 'on' : ''}">
+      <div class="ord"><input type="number" min="1" max="${rows.length}" value="${i + 1}" aria-label="순서"><div><button type="button" data-go="-1" aria-label="위로">▲</button><button type="button" data-go="1" aria-label="아래로">▼</button></div></div>
+      <button class="pic" type="button" aria-label="크게 보기"><span>모델 ${r.no}번</span></button>
+      <div class="fields"><label>이름<input data-k="name" value="${esc(r.name)}"></label><label>공격 방식<textarea data-k="hit" rows="1">${esc(r.hit)}</textarea></label><label>타수·데미지<input data-k="dmg" value="${esc(r.dmg)}"></label><label>범위<input data-k="area" value="${esc(r.area)}"></label><button class="cut" type="button">${r.off ? '다시 넣기' : '빼기'}</button></div></li>`).join('');
+    for (const li of list.children) $('.pic', li).prepend(pics[li.dataset.id]);
+  }
+  const rowOf = (e) => { const li = e.target.closest('li'); return li && rows.find((r) => r.id === li.dataset.id); };
+  function move(r, to, focus) {
+    const i = rows.indexOf(r); to = Math.max(0, Math.min(rows.length - 1, to)); if (!(to >= 0) || i === to) return draw();
+    rows.splice(i, 1); rows.splice(to, 0, r); save(); draw();
+    const li = $(`li[data-id="${r.id}"]`, list); li.scrollIntoView({ block: 'nearest' }); $(focus, li)?.focus({ preventScroll: true });
+  }
+  list.addEventListener('click', (e) => {
+    const r = rowOf(e), b = e.target.closest('button'); if (!r) return;
+    if (b?.dataset.go) return move(r, rows.indexOf(r) + +b.dataset.go, `[data-go="${b.dataset.go}"]`);
+    if (b?.classList.contains('cut')) { r.off = !r.off; save(); return draw(); }
+    if (r.id !== pick) show(r.id);
+  });
+  list.addEventListener('focusin', (e) => { const r = rowOf(e); if (r && e.target.dataset.k && r.id !== pick) show(r.id); });
+  list.addEventListener('input', (e) => { const r = rowOf(e), k = e.target.dataset.k; if (r && k) { r[k] = e.target.value; save(); caption(); } });
+  list.addEventListener('change', (e) => { const r = rowOf(e); if (r && e.target.type === 'number') move(r, Math.round(+e.target.value) - 1, 'input'); });
+
+  const text = () => { const on = rows.filter((r) => !r.off), off = rows.filter((r) => r.off); return on.map((r, i) => `${i + 1}. ${r.name} (모델 ${r.no}번)\n공격: ${r.hit}\n타수·데미지: ${r.dmg}\n범위: ${r.area}`).join('\n\n') + (off.length ? `\n\n뺀 모델: ${off.map((r) => r.no + '번').join(', ')}` : ''); };
+  $('#copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text()); } catch { const a = document.createElement('textarea'); a.value = text(); document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
+    say('목록을 복사했습니다');
+  });
+  let sure = 0;
+  $('#reset').addEventListener('click', (e) => { const b = e.currentTarget; if (Date.now() - sure > 3000) { sure = Date.now(); b.textContent = '한 번 더 누르면 지워집니다'; setTimeout(() => (b.textContent = '처음 값으로'), 3000); return; } sure = 0; b.textContent = '처음 값으로'; rows = start(); save(); draw(); show(rows[0].id); });
+
+  draw(); show(rows[0].id); frame();
+  window.Gallery = { text, show, pics, get rows() { return rows; } };
+})();
+</script>
+</body>
+</html>

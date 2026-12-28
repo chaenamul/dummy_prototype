@@ -1,58 +1,62 @@
-// 스킬트리 그림: 가운데서 다섯 갈래로 뻗는 마디와 선, 고른 스킬의 말풍선, 끌어서 옮겨 보기. 규칙은 logic.js, 창을 여닫고 배우는 일은 ui.js가 맡는다
+// 스킬트리 그림: 가운데서 네 갈래로 뻗는 마디와 선, 고른 스킬의 말풍선, 끌어서 옮겨 보기. 규칙은 logic.js, 창을 여닫고 배우는 일은 ui.js가 맡는다
 window.Tree = (function () {
   'use strict';
   const L = Logic, pct = (p) => (p > 0 ? '+' : '') + +(p * 100).toFixed(1) + '%';
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const RING = 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z';
   const ART = {
-    up: svg('M12 20V9M7 13l5-5 5 5M7 7l5-5 5 5'), aim: svg('M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 1v6M12 17v6M1 12h6M17 12h6'), burst: svg('M12 2l2.6 6.6L21 7l-3.6 5L21 17l-6.4-1.6L12 22l-2.6-6.6L3 17l3.6-5L3 7l6.4 1.6z'),
-    bolt: svg('M13 2 5 13h6l-1 9 9-12h-6z'), ten: svg('M5 5v14M10 19V9a4.5 4.5 0 0 1 9 0v6a4.5 4.5 0 0 1-9 0'), flame: svg('M12 2c1 5 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 1-5 1-9z'), first: svg('M4 20 20 4M20 4v6M20 4h-6M4 12v8h8'),
-    minus: svg(RING + 'M8 12h8'), plus: svg(RING + 'M12 8v8M8 12h8'), star: svg('M12 2l3 6.5 7 .8-5.200 4.800 1.400 7L12 17.600 5.800 21.100l1.400-7L2 9.300l7-.8z'), dice: svg('M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8.500 8.500v.1M15.500 15.500v.1M15.500 8.500v.1M8.500 15.500v.1'),
+    up: svg('M12 20V9M7 13l5-5 5 5M7 7l5-5 5 5'),
+    bolt: svg('M13 2 5 13h6l-1 9 9-12h-6z'),
+    first: svg('M4 20 20 4M20 4v6M20 4h-6M4 12v8h8'),
+    coin: svg(RING + 'M12 7v10M9.500 9.500 12 7l2.500 2.500'),
     bag: svg('M8 3h8l-2 5h-4zM10 8c-4 3-6 6-6 9a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4c0-3-2-6-6-9'),
-    slash: svg('M4 20C8 11 13 7 20 4M9 20c3-5 6-8 11-10'), dash: svg('M3 7h9M3 12h13M3 17h9M15 6l6 6-6 6'), three: svg('M4 20 9 4M10 20l5-16M16 20l5-16'), eye: svg('M2 12c5-8 15-8 20 0-5 8-15 8-20 0zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'),
-    drop: svg('M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z'), quake: svg('M2 19h6l2-5 3 7 2-5h7M12 2v7M8 6l4 4 4-4'), fist: svg('M5 11V8a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v1a2 2 0 0 1 4 0v2a2 2 0 0 1 3 2v4a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6zM9 8v4M13 7v5M17 9v3'),
-    skull: svg('M12 3a8 8 0 0 0-5 14v4h10v-4a8 8 0 0 0-5-14zM9 11v.5M15 11v.5M10.500 21v-3M13.500 21v-3'), coin: svg(RING + 'M12 7v10M9.500 9.500 12 7l2.500 2.500'), gem: svg('M7 4h10l4 6-9 11L3 10zM3 10h18M9 10l3 11 3-11'), scale: svg('M12 4v16M7 20h10M4 7h16M4 7l-2 6h5zM20 7l-3 6h5z'),
-    cycle: svg('M20 7v5h-5M4 17v-5h5M19 12a7 7 0 0 0-13-3M5 12a7 7 0 0 0 13 3'), ore: svg('M4 15 8 6l8-2 5 7-3 8-10 1zM8 6l4 6 9-1M12 12l-4 8'), anvil: svg('M3 7h18v3c-4 0-6 2-6 4l2 5H8l2-5c0-3-3-4-7-4z'), shield: svg('M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'),
-    prop: svg('M4 4h16M12 4v16M6 20h12M8 9l4-5 4 5'), hammer: svg('M4 8V4h12v4zM16 5l4 1M10 8v13'), wide: svg('M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4M12 6v12'), heat: svg('M7 21c-3-4 3-6 0-10M12 21c-3-5 3-7 0-13M17 21c-3-4 3-6 0-10'),
+    ore: svg('M4 15 8 6l8-2 5 7-3 8-10 1zM8 6l4 6 9-1M12 12l-4 8'),
+    gem: svg('M7 4h10l4 6-9 11L3 10zM3 10h18M9 10l3 11 3-11'),
+    minus: svg(RING + 'M8 12h8'),
+    scale: svg('M12 4v16M7 20h10M4 7h16M4 7l-2 6h5zM20 7l-3 6h5z'),
+    plus: svg(RING + 'M12 8v8M8 12h8'),
+    fist: svg('M6 12V8a1.500 1.500 0 0 1 3 0V6.500a1.500 1.500 0 0 1 3 0 1.500 1.500 0 0 1 3 0V8a1.500 1.500 0 0 1 3 0v6c0 4-2 6-6 6s-6-2-6-5zM9 8v3M12 6.500V11M15 8v3'),
+    star: svg('M12 3l2.700 5.800 6.300.800-4.600 4.300 1.200 6.200-5.600-3.100-5.600 3.100 1.200-6.200L3 9.600l6.300-.800z'),
+    arm: svg('M4 6h5l2 6c2-3 9-2 9 3 0 3-3 5-7 5H6zM4 6v14'),
+    peak: svg('M2 20 9 7l4 7 3-4 6 10zM7 11l2 2 2-2'),
+    crown: svg('M4 18h16M4 18 3 7l5 4 4-7 4 7 5-4-1 11'),
+    foot: svg('M7 4v9l-3 3v3h15c0-3-2-4-4-4l-3-3V4zM9 7h3'),
+    coins: svg('M9 5c3.300 0 6 1.100 6 2.500S12.300 10 9 10 3 8.900 3 7.500 5.700 5 9 5zM3 7.500v9C3 17.900 5.700 19 9 19M15 7.500V10M15 11c3.300 0 6 1.100 6 2.500S18.300 16 15 16s-6-1.100-6-2.500S11.700 11 15 11zM9 13.500v4c0 1.400 2.700 2.500 6 2.500s6-1.100 6-2.500v-4'),
+    medal: svg('M12 9a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM8 10 5 3h5l2 4 2-4h5l-3 7M12 13v4'),
+    chest: svg('M4 11V9a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2zM4 11v8h16v-8M10 11v3h4v-3'),
+    wide: svg('M3 12h18M6 9l-3 3 3 3M18 9l3 3-3 3M9 6v12M15 6v12'),
+    deep: svg('M12 3v18M9 6l3-3 3 3M9 18l3 3 3-3M6 9h12M6 15h12'),
+    again: svg('M20 12a8 8 0 1 1-2.500-5.800M20 3v5h-5'),
+    wave: svg('M2 9c3-4 5-4 7 0s4 4 6 0 4-4 7 0M2 17c3-4 5-4 7 0s4 4 6 0 4-4 7 0'),
+    sword: svg('M19 3l2 2-10 11-3-3zM6 11l7 7M8 15l-5 5'),
   };
-  const ICON = {
-    bargain: 'scale', salvage: 'cycle', iron: 'ore', gem: 'gem', star: 'star', long2: 'slash', long3: 'bolt', long4: 'three', long5: 'eye', dagger2: 'dash', dagger3: 'aim', dagger4: 'bolt', dagger5: 'bag', saber2: 'plus', saber3: 'slash', saber4: 'drop', saber5: 'burst', great2: 'up', great3: 'bolt', great4: 'burst', great5: 'quake', rapier2: 'dash', rapier3: 'burst', rapier4: 'bolt', rapier5: 'first',
-    power: 'up', crit: 'aim', critx: 'burst', plain: 'slash', speed: 'bolt', grudge: 'ten', grit: 'fist', brave: 'flame', first: 'first', hunt: 'skull', gold: 'coin', loot: 'bag', critgold: 'gem', vein: 'ore', bounty: 'skull', spare: 'plus', hazard: 'flame', trophy: 'star',
-    haggle: 'minus', safe: 'anvil', refund: 'heat', smith: 'dice', guard: 'shield', brace: 'prop', twice: 'up', quality: 'star', pace: 'hammer', zone: 'wide', head: 'plus', master: 'burst',
-  };
-  const say = (k, n) => { const v = L.gainOf(k, n); return k.unit === undefined ? (v ? pct(v) : '0%') : `${v ? '+' : ''}${v}${k.unit}`; }; // n레벨일 때 올려 주는 값
-  const matsOf = (k) => { const out = []; for (let t = k.mats[0]; t <= Math.min(k.mats[1], k.mats[0] + 2, L.KINDS); t++) out.push(t); return out; };
-  const dots = (S, k) => `<i class="dots">${matsOf(k).map((t) => { const m = L.material(t); return L.matOpen(S, t) ? `<b style="background:${m.glow && m.metal < 0.5 ? m.glow : m.color}"></b>` : '<b>?</b>'; }).join('')}</i>`;
+  const ICON = { power: 'up', power2: 'fist', power3: 'arm', power4: 'star', power5: 'peak', power6: 'crown', speed: 'bolt', duel: 'first', walk: 'foot', gold: 'coin', gold2: 'coins', gold3: 'medal', gold4: 'crown', loot: 'bag', vein: 'ore', bonus: 'gem',
+    wide: 'wide', deep: 'deep', again: 'again', flood: 'wave', haggle: 'minus', bargain: 'scale', straw: 'plus', seed: 'bag', seed2: 'coins', seed3: 'chest', keep: 'sword' };
+  const say = (k, n) => { const v = L.gainOf(k, n); return k.show === undefined ? (v ? pct(v) : '0%') : k.show === 'n' ? '+' + L.fmt(v) : k.show === 'x' ? `x${1 + v < 1000 ? +(1 + v).toFixed(1) : L.fmt(1 + v)}` : `${v ? '+' : ''}${v}${k.show}`; }; // n레벨일 때 올려 주는 값
 
   // ── 자리: 가운데가 (0, 0)이고, 갈래마다 정해진 방향으로 뻗는다 ──
-  const U = 116, R = 30, EDGE = 90, spot = (id, [u, v]) => { const a = (L.BRANCHES.find((b) => b.id === id).dir * Math.PI) / 180; return [U * (u * Math.cos(a) - v * Math.sin(a)), U * (u * Math.sin(a) + v * Math.cos(a))]; };
+  const U = 108, R = 30, EDGE = 90, spot = (id, [u, v]) => { const a = (L.BRANCHES.find((b) => b.id === id).dir * Math.PI) / 180; return [U * (u * Math.cos(a) - v * Math.sin(a)), U * (u * Math.sin(a) + v * Math.cos(a))]; };
   const AT = Object.fromEntries(L.SKILLS.map((k) => [k.id, spot(k.branch, k.at)])), xs = Object.values(AT).map((p) => p[0]), ys = Object.values(AT).map((p) => p[1]);
   const X0 = Math.min(...xs) - EDGE, Y0 = Math.min(...ys) - EDGE, WIDE = Math.max(...xs) + EDGE - X0, TALL = Math.max(...ys) + EDGE - Y0;
   const at = (id) => (id ? [AT[id][0] - X0, AT[id][1] - Y0] : [-X0, -Y0]); // 그림 안의 자리. id가 없으면 가운데
 
-  function canvas(S, thumb) {
+  function canvas(S) {
     let lines = '', body = '';
     const wire = ([x0, y0], [x1, y1], b, on) => { lines += `<path class="b-${b} ${on ? 'on' : ''}" d="M${x0.toFixed(1)} ${y0.toFixed(1)}L${x1.toFixed(1)} ${y1.toFixed(1)}"/>`; };
-    for (const b of L.BRANCHES) { const [x, y] = spot(b.id, [0.92, 0]); body += `<b class="chip b-${b.id}" style="left:${x - X0}px;top:${y - Y0}px">${b.name}</b>`; }
+    for (const b of L.BRANCHES) { const [x, y] = spot(b.id, [b.dir < 0 ? 0.8 : 0.92, 0]); body += `<b class="chip b-${b.id}" style="left:${x - X0}px;top:${y - Y0}px">${b.name}</b>`; }
     for (const k of L.SKILLS) {
       const [x, y] = at(k.id), n = L.rankOf(S, k.id), open = L.reached(S, k); wire(at(k.from?.[0]), [x, y], k.branch, open);
-      const pic = k.mats ? dots(S, k) : k.shape ? `<img src="${thumb({ mat: 6, shape: k.shape })}" alt="" draggable="false">` : ART[ICON[k.id]];
-      body += `<button type="button" class="node b-${k.branch} ${k.mats || k.shape ? 'square' : ''} ${n ? 'got' : ''} ${open ? '' : 'lock'} ${L.canLearn(S, k) ? 'can' : ''}" data-v="${k.id}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"><i class="disc">${pic}</i><span>${k.name}</span><small>${k.free ? '처음부터' : `${n} / ${k.max}`}</small></button>`;
+      body += `<button type="button" class="node b-${k.branch} ${n ? 'got' : ''} ${open ? '' : 'lock'} ${L.canLearn(S, k) ? 'can' : ''}" data-v="${k.id}" style="left:${x.toFixed(1)}px;top:${y.toFixed(1)}px"><i class="disc">${ART[ICON[k.id]]}</i><span>${k.name}</span><small>${n} / ${k.max}</small></button>`;
     }
     const [cx, cy] = at();
     return `<svg class="wires" width="${WIDE}" height="${TALL}" aria-hidden="true">${lines}</svg><i class="hub" style="left:${cx}px;top:${cy}px"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M38 6l4 4-22 24-7-7z"/><path d="M9 25l14 14M14 34l-8 8"/></svg></i>${body}`;
   }
 
   // 말풍선: 고른 스킬이 하는 일과 배우기 버튼
-  function bubble(S, id, { thumb, btn, form }) {
-    const k = L.SKILL[id], n = L.rankOf(S, id), full = n >= k.max, open = L.reached(S, k); let what;
-    if (k.mats) {
-      const ts = matsOf(k), names = ts.map((t) => (n ? L.material(t).name : '???'));
-      what = `<p>${names.join(', ')}${k.mats[1] > L.KINDS ? '…' : ''} 해금</p>${n ? '' : '<p class="muted">배우면 드러난다.</p>'}`;
-    } else if (k.shape) what = `<img src="${thumb({ mat: 6, shape: k.shape })}" alt="">${form(L.SHAPE[k.shape])}`;
-    else what = `<p>${k.stat} <b>${say(k, 1)}</b></p>${k.max > 1 && n ? `<p class="now">지금 ${say(k, n)}${full ? '' : ` → <b>${say(k, n + 1)}</b>`}</p>` : ''}`;
-    const why = !open ? `${L.SKILL[k.from[0]].name}${L.SKILL[k.from[0]].max > 1 ? ` ${k.from[1]}레벨` : ''} 필요` : S.dp < k.cost ? `DP 부족 (${k.cost} 필요)` : `DP ${k.cost}`;
-    return `<h3>${k.name}<small>${k.free ? '' : `${n} / ${k.max}`}</small></h3>${what}${full ? `<p class="done">${k.free ? '처음부터 쓸 수 있다' : '모두 배웠다'}</p>` : btn('KeyF', '배우기', `class="go" data-v="learn" ${L.canLearn(S, k) ? '' : 'disabled'}`, `<small>${why}</small>`)}`;
+  function bubble(S, id, { btn }) {
+    const k = L.SKILL[id], n = L.rankOf(S, id), full = n >= k.max, open = L.reached(S, k), cost = L.dpCost(k, n), what = `<p>${k.stat} <b>${say(k, 1)}</b></p>${n ? `<p class="now">지금 ${say(k, n)}${full ? '' : ` → <b>${say(k, n + 1)}</b>`}</p>` : ''}${k.note ? `<p class="now">${k.note}</p>` : ''}`;
+    const why = !open ? `${L.SKILL[k.from[0]].name}${L.SKILL[k.from[0]].max > 1 ? ` ${k.from[1]}레벨` : ''} 필요` : S.dp < cost ? `DP 부족 (${L.fmt(cost)} 필요)` : `DP ${L.fmt(cost)}`;
+    return `<h3>${k.name}<small>${n} / ${k.max}</small></h3>${what}${full ? `<p class="done">최대 레벨</p>` : btn('KeyF', '배우기', `class="go" data-v="learn" ${L.canLearn(S, k) ? '' : 'disabled'}`, `<small>${why}</small>`)}`;
   }
 
   // ── 화면에 붙이고 끌어서 옮기기 ──
@@ -77,8 +81,9 @@ window.Tree = (function () {
     el.addEventListener('pointerdown', (e) => { slid = false; if (!e.button) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, from: pos }; });
   }
   function draw(S, id, o) {
-    land.innerHTML = canvas(S, o.thumb);
-    if (!pos) { const [x, y] = at(); move(box.clientWidth / 2 - x, box.clientHeight / 2 - y); } else move(...pos);
+    land.innerHTML = canvas(S);
+    if (!pos) { const [x, y] = at(), w = box.clientWidth, h = box.clientHeight, fit = (a, b, room, c) => (b - a <= room ? (a + b) / 2 : c); move(w / 2 - fit(EDGE - 60, WIDE - EDGE + 60, w, x), h / 2 - fit(EDGE - 40, TALL - EDGE + 62, h, y)); } // 처음에는 나무 전체가 들어가면 전체를, 아니면 가운데를 보여 준다
+    else move(...pos);
     pick(S, id, o);
   }
   // 고른 마디와 말풍선만 바꾼다

@@ -20,11 +20,12 @@ window.FX = (function () {
         }`,
       });
       const o = new T.Points(g, m); o.frustumCulled = false; o.renderOrder = 6; scene.add(o);
-      const list = Array.from({ length: max }, () => ({ life: 0 })); let head = 0;
+      const list = Array.from({ length: max }, () => ({ life: 0 })); let head = 0, left = 0; o.visible = false; // left: 마지막 점이 사라질 때까지 남은 시간
       return {
         o, m,
-        add(p) { const s = list[head]; head = (head + 1) % max; Object.assign(s, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, drag: 0, life: 1, size: 0.05, grow: 0, a: 1, r: 1, gg: 1, b: 1, floor: false }, p); s.max = s.life; },
+        add(p) { const s = list[head]; head = (head + 1) % max; Object.assign(s, { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, g: 0, drag: 0, life: 1, size: 0.05, grow: 0, a: 1, r: 1, gg: 1, b: 1, floor: false }, p); s.max = s.life; left = Math.max(left, s.life + 0.05); },
         update(dt) {
+          o.visible = left > 0; if (!o.visible) return; left -= dt;
           for (let i = 0; i < max; i++) {
             const s = list[i];
             if (s.life <= 0) { size[i] = 0; col[i * 4 + 3] = 0; continue; }
@@ -47,7 +48,8 @@ window.FX = (function () {
     const chips = new T.InstancedMesh(new T.BoxGeometry(0.012, 0.13, 0.012), new T.MeshLambertMaterial(), N);
     chips.frustumCulled = false; chips.castShadow = true; scene.add(chips);
     const cl = Array.from({ length: N }, () => ({ life: 0, p: new T.Vector3(0, -9, 0), v: new T.Vector3(), r: new T.Euler(), w: new T.Vector3(), s: 1 }));
-    const mx = new T.Matrix4(), qq = new T.Quaternion(), sc = new T.Vector3(); let ch = 0;
+    const mx = new T.Matrix4(), qq = new T.Quaternion(), sc = new T.Vector3(), eye = new T.Vector3(); let ch = 0;
+    const clearOf = (p) => Math.min(1, Math.max(0, (p.distanceTo(eye) - 0.55) / 0.75)); // 눈앞까지 날아온 조각과 동전이 화면을 가리지 않게 줄인다
     for (let i = 0; i < N; i++) { chips.setMatrixAt(i, mx.makeScale(0, 0, 0)); chips.setColorAt(i, C.set('#fff')); }
     function chip(at, n, color, power, dir) {
       for (let i = 0; i < n; i++) {
@@ -61,14 +63,14 @@ window.FX = (function () {
       chips.instanceColor.needsUpdate = true;
     }
     function updateChips(dt) {
-      for (let i = 0; i < N; i++) {
-        const c = cl[i]; if (c.life <= 0) continue; c.life -= dt;
+      let any = false; for (let i = 0; i < N; i++) {
+        const c = cl[i]; if (c.life <= 0) continue; c.life -= dt; any = true;
         c.v.y -= 6.5 * dt; c.v.multiplyScalar(Math.exp(-1.1 * dt)); c.p.addScaledVector(c.v, dt);
         if (c.p.y < 0.02) { c.p.y = 0.02; c.v.set(0, 0, 0); c.w.set(0, 0, 0); c.r.x = Math.PI / 2; } else { c.r.x += c.w.x * dt; c.r.y += c.w.y * dt; c.r.z += c.w.z * dt; }
-        const k = c.life <= 0 ? 0 : c.s * Math.min(1, c.life * 2.5);
+        const k = c.life <= 0 ? 0 : c.s * Math.min(1, c.life * 2.5) * clearOf(c.p);
         chips.setMatrixAt(i, mx.compose(c.p, qq.setFromEuler(c.r), sc.set(k, k, k)));
       }
-      chips.instanceMatrix.needsUpdate = true;
+      chips.visible = any; if (any) chips.instanceMatrix.needsUpdate = true;
     }
 
     // ── 동전: 맞은 자리에서 쏟아져 땅에 튀고, 눕고, 사라진다 ──
@@ -82,12 +84,12 @@ window.FX = (function () {
     function coin(at, n, power = 1) {
       for (let i = 0; i < (world.small ? n * 0.6 : n); i++) {
         const c = co[coinAt]; coinAt = (coinAt + 1) % M; c.life = rnd(1.5, 2.3); c.hits = 0;
-        const x = rnd(-1.5, 1.5) * power, z = rnd(0.25, 1.5) * power, a = rnd(-0.12, 0.12), b = rnd(0.05, 0.2);
+        const x = rnd(-1.5, 1.5) * power, z = rnd(-0.5, 0.95) * power, a = rnd(-0.12, 0.12), b = rnd(0.05, 0.2);
         c.p.set(at.x + a * fc + b * fs, at.y + rnd(-0.12, 0.12), at.z + b * fc - a * fs);
         c.v.set(x * fc + z * fs, rnd(1.3, 3.3) * Math.sqrt(power), z * fc - x * fs);
         c.r.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); c.w.set(rnd(-16, 16), rnd(-6, 6), rnd(-16, 16));
       }
-      coins.visible = true; Sound.jingle(n);
+      coins.visible = true;
     }
     function updateCoins(dt) {
       if (!coins.visible) return; let any = false;
@@ -99,7 +101,7 @@ window.FX = (function () {
           if (c.v.y < -0.7) { c.v.y *= -0.38; c.v.x *= 0.6; c.v.z *= 0.6; c.w.multiplyScalar(0.6); } else { c.v.set(0, 0, 0); c.w.set(0, 0, 0); }
         }
         if (c.hits && !c.w.x) { const k = 1 - Math.exp(-18 * dt); c.r.x += (Math.round(c.r.x / Math.PI) * Math.PI - c.r.x) * k; c.r.z += (Math.round(c.r.z / Math.PI) * Math.PI - c.r.z) * k; } // 천천히 눕는다
-        const k = c.life <= 0 ? 0 : Math.min(1, c.life * 4);
+        const k = c.life <= 0 ? 0 : Math.min(1, c.life * 4) * clearOf(c.p);
         coins.setMatrixAt(i, mx.compose(c.p, qq.setFromEuler(c.r), sc.set(k, k, k)));
       }
       coins.instanceMatrix.needsUpdate = true; coins.visible = any;
@@ -111,51 +113,73 @@ window.FX = (function () {
     function smoke(at, n, color, power, size = 0.5) { for (let i = 0; i < n; i++) { const a = rnd(0, 6.283); smokeP.add({ x: at.x + Math.cos(a) * 0.15, y: at.y, z: at.z + Math.sin(a) * 0.15, vx: Math.cos(a) * power * rnd(0.4, 1), vy: rnd(0.15, 0.7) * power, vz: Math.sin(a) * power * rnd(0.4, 1), drag: 1.8, life: rnd(0.6, 1.4), size: size * rnd(0.6, 1.2), grow: size * 0.9, a: 0.42, ...rgb(color) }); } }
 
     // ── 칼빛: 카메라 앞 초승달 ──
-    const slash = new T.Mesh(new T.RingGeometry(0.74, 1.0, 64, 1, 0, Math.PI), new T.ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide, blending: T.AdditiveBlending,
-      uniforms: { k: { value: 1 }, c: { value: new T.Color('#fff') } },
-      vertexShader: 'varying vec2 p; void main(){ p = position.xy; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: `varying vec2 p; uniform float k; uniform vec3 c; void main(){ float a = 1. - atan(p.y,p.x)/3.14159; float r = (length(p)-.74)/.26;
-        float head = clamp(k*1.9,0.,1.05), tail = clamp(k*1.9-.75,0.,1.05); float on = smoothstep(tail-.02,head,a)*step(a,head);
-        float body = pow(max(0.,r),1.8)*smoothstep(1.,.95,r)*pow(sin(a*3.14159),.7); float w = pow(max(0.,r),7.);
-        gl_FragColor = vec4(mix(c,vec3(1.),w)*1.25, on*body*(1.-smoothstep(.55,1.,k))); }`,
-    }));
-    slash.visible = false; slash.renderOrder = 9; rig.add(slash); let sk = 1;
-    // side -1: 거울에 비춘 방향
-    function swoosh(angle, color, big, side = 1) { slash.visible = true; sk = 0; slash.rotation.set(0, 0, angle * side); const h = 0.62 * big; slash.position.set(Math.sin(angle) * h * 0.86 * side, -0.12 - Math.cos(angle) * h * 0.86, -2.2); slash.scale.set(1.25 * big * side, h, 1); slash.material.uniforms.c.value.set(color); }
+    // 칼이 지나간 자취: 휘두르는 동안 날의 밑(a)과 끝(b)이 지나온 점들을 이은 띠. 손과 같은 좌표에 있어서 언제나 칼날에 붙어 다닌다. 바깥 테두리가 가장 밝고, 오래된 쪽부터 옅어진다
+    const TRAIL = 0.17, LINKS = 64; // TRAIL: 자취가 남는 시간(초)
+    function trail() {
+      const g = new T.BufferGeometry(), at = new Float32Array(LINKS * 6), uv = new Float32Array(LINKS * 4), ix = new Uint16Array((LINKS - 1) * 6), pts = [];
+      g.setAttribute('position', new T.BufferAttribute(at, 3).setUsage(T.DynamicDrawUsage)); g.setAttribute('uv', new T.BufferAttribute(uv, 2).setUsage(T.DynamicDrawUsage)); g.setIndex(new T.BufferAttribute(ix, 1).setUsage(T.DynamicDrawUsage));
+      const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color() } }, vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: `varying vec2 q; uniform vec3 c; void main(){ float rim = smoothstep(.86,.97,q.y)*smoothstep(1.,.985,q.y), a = pow(q.x,1.4)*min(1., pow(q.y,1.3)*.85 + rim*.6); if (a < .004) discard; gl_FragColor = vec4(mix(c, vec3(1.), clamp(rim*.9 + pow(q.y,7.)*.5, 0., 1.)), a);
+          #include <colorspace_fragment>
+        }` })); m.frustumCulled = false; m.renderOrder = 9; m.visible = false; rig.add(m); let fresh = true;
+      return {
+        mesh: m, lift() { fresh = true; }, // lift: 다음 점부터는 앞의 자취와 잇지 않는다
+        push(a, b, color, ago = 0) { if (pts.length >= LINKS) pts.shift(); pts.push({ a: a.clone(), b: b.clone(), t: ago, cut: fresh }); fresh = false; m.material.uniforms.c.value.set(color); },
+        update(dt) {
+          for (const p of pts) p.t += dt; while (pts.length && pts[0].t > TRAIL) pts.shift(); m.visible = pts.length > 1; if (!m.visible) return; let n = 0;
+          pts.forEach((p, i) => { p.a.toArray(at, i * 6); p.b.toArray(at, i * 6 + 3); const k = 1 - p.t / TRAIL; uv.set([k, 0, k, 1], i * 4); if (i && !p.cut) { ix.set([i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1], n); n += 6; } });
+          g.setDrawRange(0, n); g.attributes.position.needsUpdate = g.attributes.uv.needsUpdate = g.index.needsUpdate = true;
+        },
+        clear() { pts.length = 0; m.visible = false; fresh = true; },
+      };
+    }
 
-    // 벤 자리의 하얀 선
-    const cut = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, uniforms: { k: { value: 1 } }, vertexShader: 'varying vec2 q; void main(){ q = uv*2.-1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; uniform float k; void main(){ float w = (1.-abs(q.x)); float a = smoothstep(w*(1.-k), 0., abs(q.y)); gl_FragColor = vec4(1.,.96,.86, a*(1.-k)*1.6); }' }));
-    cut.visible = false; cut.renderOrder = 10; scene.add(cut); let ck = 1, cutLen = 0.4;
-    function cutLine(at, angle, len = 0.4) { cut.visible = true; ck = 0; cutLen = len; cut.position.copy(at); cut.rotation.set(0, face, angle, 'YXZ'); cut.scale.set(3.6, 0.11, 1); }
+    // 벤 자리의 하얀 선. 한꺼번에 여럿이 썰리므로 여러 개를 돌려 쓴다
+    const cuts = Array.from({ length: 10 }, () => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, uniforms: { k: { value: 1 } }, vertexShader: 'varying vec2 q; void main(){ q = uv*2.-1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; uniform float k; void main(){ float w = (1.-abs(q.x)); float a = smoothstep(w*(1.-k), 0., abs(q.y)); gl_FragColor = vec4(1.,.96,.86, a*(1.-k)*1.6); }' })); m.visible = false; m.renderOrder = 10; scene.add(m); return m; }); let cutAt = 0;
+    function cutLine(at, angle, len = 0.4, dir = face) { const o = cuts[cutAt++ % cuts.length]; o.visible = true; o.userData.len = len; o.material.uniforms.k.value = 0; o.position.copy(at); o.rotation.set(0, dir, angle, 'YXZ'); o.scale.set(len > 0.45 ? 3.6 : 2.6, 0.11, 1); }
+
+    // 여럿을 한 번에 벤 자리: 벤 것들을 이어 지나는 한 줄(path, 왼쪽에서 오른쪽으로). 칼이 지나간 쪽으로 그어지고, 먼저 그은 쪽부터 옅어진다
+    const sweeps = []; let sweepAt = 0;
+    function newSweep(n) {
+      const g = new T.BufferGeometry(), ix = [], uv = []; for (let i = 0; i < n; i++) { uv.push(i / (n - 1), -1, i / (n - 1), 1); if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); } g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 6), 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
+      const m = new T.Mesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, side: T.DoubleSide, blending: T.AdditiveBlending, uniforms: { k: { value: 1 }, way: { value: 1 } }, vertexShader: 'varying vec2 q; void main(){ q = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: 'varying vec2 q; uniform float k, way; void main(){ float x = way > 0. ? 1.-q.x : q.x, head = min(1., k*4.), old = clamp((k - x*.25)/.75, 0., 1.), w = pow(sin(3.1416*q.x), .45)*(1.-old), a = smoothstep(w, w*.25, abs(q.y))*step(x, head)*(1.-old) + .35*pow(max(0., 1.-abs(q.y)), 2.)*step(x, head)*(1.-old); gl_FragColor = vec4(1.,.96,.86, a*1.5); }' }));
+      m.frustumCulled = false; m.visible = false; m.renderOrder = 10; scene.add(m); return m;
+    }
+    sweeps.push(newSweep(40));
+    function sweep(path, way) {
+      const o = (sweeps[sweepAt] ??= newSweep(path.length)), p = o.geometry.attributes.position; sweepAt = (sweepAt + 1) % 6; path.forEach((v, i) => { const h = 0.022 + 0.022 * v.distanceTo(eye); p.setXYZ(i * 2, v.x, v.y - h, v.z); p.setXYZ(i * 2 + 1, v.x, v.y + h, v.z); });
+      p.needsUpdate = true; o.visible = true; o.material.uniforms.k.value = 0; o.material.uniforms.way.value = way;
+    }
 
     // 검흔: 그은 자리에 빛나는 금이 남아 떨다가(in), 하나씩 차례로 벌어지며 터진다(out)
     const flat = (frag, uniforms) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: T.AdditiveBlending, uniforms, vertexShader: 'varying vec2 q; void main(){ q = uv*2.-1.; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; ' + frag })); m.visible = false; m.renderOrder = 10; scene.add(m); return m; };
-    const scars = [0, 1, 2, 3, 4, 5].map(() => flat(`uniform float a, b, t; uniform vec3 c; void main(){ float x = q.x*.5+.5, w = 1.-q.x*q.x, y = abs(q.y);
+    const scars = Array.from({ length: 12 }, () => flat(`uniform float a, b, t; uniform vec3 c; void main(){ float x = q.x*.5+.5, w = 1.-q.x*q.x, y = abs(q.y);
       float core = smoothstep(w*mix(.16,1.,b), 0., y), halo = pow(max(0.,1.-y/max(.02,w)), 3.)*(.55+.25*sin(t*50.+q.x*9.));
       gl_FragColor = vec4(mix(c, vec3(1.,.98,.92), core)*1.7, (core + halo)*step(x, a)*pow(1.-b, 1.4)); }`, { a: { value: 0 }, b: { value: 0 }, t: { value: 0 }, c: { value: new T.Color() } }));
-    function scar(at, angle, color, i) { const o = scars[i % scars.length], u = o.material.uniforms; o.visible = true; o.burst = false; u.a.value = u.b.value = 0; u.c.value.set(color); o.position.copy(at).addScaledVector(off.set(fs, 0, fc), 0.12); o.rotation.set(0, face, angle + Math.PI, 'YXZ'); o.scale.set(1.75, 0.2, 1); }
+    function scar(at, angle, color, i, wide = 1.75) { const o = scars[i % scars.length], u = o.material.uniforms; o.visible = true; o.burst = false; u.a.value = u.b.value = 0; u.c.value.set(color); o.position.copy(at).addScaledVector(off.set(fs, 0, fc), 0.12); o.rotation.set(0, face, angle + Math.PI, 'YXZ'); o.userData.wide = wide; o.scale.set(wide, 0.2, 1); }
     const scarBurst = (i) => { scars[i % scars.length].burst = true; };
     // 꿰뚫은 자리: 고리와 네 갈래 빛
     const hole = flat('uniform float k; void main(){ float r = length(q), e = 1.-k; float ring = smoothstep(.16*e+.02, 0., abs(r-.15-.75*k)); float ray = max(smoothstep(.07*e,0.,abs(q.x)), smoothstep(.07*e,0.,abs(q.y)))*max(0.,1.-r); gl_FragColor = vec4(1.,.95,.8, (ring*.8+ray*1.4)*e*e*1.6); }', { k: { value: 0 } });
     function pierce(at, big) { hole.visible = true; hole.material.uniforms.k.value = 0; hole.position.copy(at); hole.scale.setScalar(big); }
-    function clear() { for (const o of [slash, cut, hole, ...scars]) o.visible = false; }
+    function clear() { for (const o of [hole, ...cuts, ...scars, ...sweeps]) o.visible = false; }
 
     let trauma = 0;
     const shake = (k) => { trauma = Math.min(1, trauma + k); };
     function update(dt, time) {
+      eye.setFromMatrixPosition(world.camera.matrixWorld);
       sparksP.m.uniforms.px.value = smokeP.m.uniforms.px.value = world.view.h * world.renderer.getPixelRatio() * 0.9;
       sparksP.update(dt); smokeP.update(dt); updateChips(dt); updateCoins(dt);
-      if (slash.visible) { sk += dt / 0.3; slash.material.uniforms.k.value = sk; if (sk >= 1) slash.visible = false; }
-      if (cut.visible) { ck += dt / cutLen; cut.material.uniforms.k.value = Math.min(1, ck); if (ck >= 1) cut.visible = false; }
-      for (const o of scars) if (o.visible) { const u = o.material.uniforms; u.t.value = time; u.a.value = Math.min(1, u.a.value + dt / 0.05); if (o.burst) { u.b.value += dt / 0.28; o.scale.set(1.75 + 0.9 * u.b.value, 0.2 + 0.5 * u.b.value, 1); if (u.b.value >= 1) o.visible = false; } }
+      for (const o of cuts) if (o.visible && (o.material.uniforms.k.value += dt / o.userData.len) >= 1) o.visible = false;
+      for (const o of sweeps) if (o.visible && (o.material.uniforms.k.value += dt / 0.36) >= 1) o.visible = false;
+      for (const o of scars) if (o.visible) { const u = o.material.uniforms; u.t.value = time; u.a.value = Math.min(1, u.a.value + dt / 0.05); if (o.burst) { u.b.value += dt / 0.28; o.scale.set(o.userData.wide + 0.9 * u.b.value, 0.2 + 0.5 * u.b.value, 1); if (u.b.value >= 1) o.visible = false; } }
       if (hole.visible) { hole.quaternion.copy(world.camera.quaternion); if ((hole.material.uniforms.k.value += dt / 0.3) >= 1) hole.visible = false; }
       trauma = Math.max(0, trauma - dt * 1.9);
       const k = calm ? 0 : trauma * trauma;
       off.set(Math.sin(time * 71) * 0.07 * k, Math.sin(time * 83 + 2) * 0.07 * k, Math.sin(time * 59) * 0.02 * k);
       return off;
     }
-    return { sparks, smoke, chip, coin, swoosh, cutLine, scar, scarBurst, pierce, clear, setFace, shake, update };
+    return { sparks, smoke, chip, coin, trail, cutLine, sweep, scar, scarBurst, pierce, clear, setFace, shake, update };
   }
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -203,7 +227,7 @@ window.FX = (function () {
     function tone(f, d, v, type = 'sine', to = f, at = 0, a = 0.004) { if (!on()) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + d); env(g, t, a, v, d); o.connect(g).connect(out); o.start(t); o.stop(t + d + a + 0.05); }
     function hiss(d, v, f, to = f, q = 1, type = 'bandpass', at = 0, a = 0.004) { if (!on()) return; const t = ac.currentTime + at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.exponentialRampToValueAtTime(to, t + d); env(g, t, a, v, d); s.connect(b).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + d + a + 0.05); }
     const ring = (f, v, d) => [1, 2.76, 5.4, 8.93].forEach((k, i) => tone(f * k, d / (1 + i * 0.7), v / (1 + i * 1.3)));
-    // 대검이 공기를 미는 소리: 낮은 바람이 부풀었다 꺼지면서 붕붕 떨린다. 0.2초쯤 뒤가 가장 크다
+    // 크고 무거운 검이 공기를 미는 소리: 낮은 바람이 부풀었다 꺼지면서 붕붕 떨린다. 0.2초쯤 뒤가 가장 크다
     function whoom() {
       if (!on()) return; const t = ac.currentTime, sum = ac.createGain(), am = ac.createGain(), lfo = ac.createOscillator(), dep = ac.createGain();
       const swell = (p, a, b, c) => { p.setValueAtTime(a, t); p.exponentialRampToValueAtTime(b, t + 0.2); p.exponentialRampToValueAtTime(c, t + 0.62); };
@@ -214,7 +238,7 @@ window.FX = (function () {
     return {
       wake, setMute(m) { mute = m; if (out) out.gain.value = loud(); }, setVolume(v) { vol = v; if (out) out.gain.value = loud(); },
       // 휘두르는 소리: 가벼운 칼일수록 높고 짧다
-      swing(kind = 'dagger') { if (kind === 'great') return whoom(); const [d, v, f, to] = { dagger: [0.2, 0.5, 900, 3200], rapier: [0.16, 0.5, 1300, 4200], saber: [0.2, 0.5, 780, 2700], long: [0.25, 0.55, 560, 1900], hammer: [0.2, 0.5, 500, 1500] }[kind]; hiss(d, v, f, to, 1.4, 'bandpass', 0, 0.05); },
+      swing(kind = 'dagger') { if (kind === 'great') return whoom(); const [d, v, f, to] = { dagger: [0.2, 0.5, 900, 3200], rapier: [0.16, 0.5, 1300, 4200], saber: [0.2, 0.5, 780, 2700], light: [0.34, 0.4, 1500, 5200], long: [0.25, 0.55, 560, 1900], hammer: [0.2, 0.5, 500, 1500] }[kind] || [0.25, 0.55, 560, 1900]; hiss(d, v, f, to, 1.4, 'bandpass', 0, 0.05); },
       hit(k, metal) { tone(150, 0.16, 0.5 + k * 0.3, 'triangle', 55); hiss(0.12, 0.6, 1400, 300, 0.7); if (metal) ring(rnd(620, 720), 0.09, 0.5); },
       heal: () => { tone(420, 0.22, 0.07, 'sine', 840, 0.12); },
       // 녹음된 칼 소리를 2배속으로. 맞는 순간에 부르므로 앞부분(휘두르는 소리)은 건너뛰고 본체 바로 앞부터 튼다
@@ -228,17 +252,50 @@ window.FX = (function () {
       pour(n) { if (!on()) return; this.jingle(n); for (let i = 0; i < n; i++) ting(mint, 0.45, 0.12 + 0.55 * Math.pow(Math.random(), 1.3)); },
       crit: () => { hiss(0.3, 0.5, 5000, 900, 0.8); tone(90, 0.4, 0.7, 'sine', 36); },
       kill() { tone(1700, 0.9, 0.12, 'sine', 1650); tone(2560, 0.7, 0.07); hiss(0.5, 0.35, 7000, 2500, 2, 'bandpass', 0, 0.02); tone(80, 0.6, 0.85, 'sine', 30, 0.34); hiss(0.4, 0.5, 500, 120, 0.6, 'lowpass', 0.34); },
+      // 연습용이 썰리는 소리. 여럿일수록 묵직하다
+      slice(n, up = 0) { const k = Math.min(1, 0.55 + n * 0.09); hiss(0.16, 0.5 * k, 5200, 1500, 1.1); tone(1500 * 2 ** (up / 6), 0.22, up ? 0.1 : 0.07, 'sine', 1250 * 2 ** (up / 6)); tone(120, 0.24, 0.5 * k, 'triangle', 44, 0.03); },
       step: (k = 1) => hiss(0.07 * Math.sqrt(k), 0.09 * k, rnd(500, 800), 260, 0.7),
       hang: () => { tone(210, 0.07, 0.3, 'triangle', 130); ring(1180, 0.05, 0.35); },
-      land: () => { tone(95, 0.3, 0.8, 'sine', 38); hiss(0.25, 0.35, 420, 130, 0.6, 'lowpass'); },
+      land: (k = 1) => { tone(95, 0.3, 0.8 * k, 'sine', 38); hiss(0.25, 0.35 * k, 420, 130, 0.6, 'lowpass'); },
+      // 허수아비가 떨어져 서는 소리: 나무 기둥이 흙에 박히는 '쿵'과 볏짚이 털리는 '푸석'. 작은 스피커에서도 들리게 가운데 음을 섞는다
+      thump(k = 1, at = 0) { const f = rnd(0.88, 1.14); tone(210 * f, 0.15, 0.75 * k, 'triangle', 62, at); tone(520 * f, 0.055, 0.3 * k, 'triangle', 240, at, 0.002); hiss(0.13, 0.7 * k, 1100, 240, 0.7, 'lowpass', at); hiss(0.2, 0.2 * k, 3600, 1700, 0.8, 'bandpass', at + 0.012, 0.01); },
       hammer(q) { ring(780 + q * 420, 0.2 + q * 0.16, 0.6 + q * 0.7); hiss(0.05, 0.5, 4200, 2000); tone(140, 0.1, 0.5, 'triangle', 70); },
-      melt: () => { hiss(0.9, 0.55, 380, 1500, 0.6, 'bandpass', 0, 0.09); hiss(0.7, 0.3, 3200, 900, 0.8, 'bandpass', 0.08, 0.03); tone(70, 0.6, 0.5, 'sine', 42, 0.02, 0.05); },
       whirl: () => hiss(0.32, 0.22, 700, 1700, 1.6, 'bandpass', 0, 0.12),
       quench: () => hiss(1.3, 0.5, 5200, 1800, 0.5, 'highpass', 0, 0.03),
       up(lv) { [0, 4, 7, 12].forEach((s, i) => tone(440 * Math.pow(2, (s + Math.min(lv, 20) * 0.6) / 12), 0.28, 0.14, 'triangle', undefined, i * 0.055)); },
-      fail: () => { tone(230, 0.3, 0.25, 'sawtooth', 110); hiss(0.1, 0.25, 700, 300); },
-      down: () => { tone(330, 0.4, 0.22, 'sawtooth', 90); hiss(0.2, 0.35, 2600, 500); },
-      shatter() { for (let i = 0; i < 8; i++) tone(rnd(1800, 5200), rnd(0.15, 0.6), 0.09, 'sine', undefined, i * 0.03); hiss(0.5, 0.6, 6000, 1500, 0.5, 'highpass'); tone(110, 0.5, 0.6, 'sine', 35); },
+      // ── 검마다 다른 공격의 소리 ──
+      fling: () => hiss(0.17, 0.45, 2300, 6000, 1.3, 'bandpass', 0, 0.02), // 던진다
+      stick: (k = 1) => { tone(420, 0.09, 0.4 * k, 'triangle', 170); hiss(0.05, 0.4 * k, 3800, 1600); },
+      grind: () => { hiss(0.12, 0.45, 2600, 1500, 3); tone(190, 0.1, 0.12, 'sawtooth', 150); },
+      rattle: () => { for (let i = 0; i < 7; i++) tone(rnd(2100, 3300), 0.12, 0.05, 'triangle', undefined, i * 0.018 + rnd(0, 0.01)); }, // 아홉 고리
+      wind: () => { hiss(0.55, 0.5, 320, 1300, 0.7, 'bandpass', 0, 0.14); hiss(0.4, 0.2, 1500, 3600, 1, 'bandpass', 0.05, 0.1); },
+      boom: (k = 1) => { tone(110, 0.5, 0.9 * Math.min(1.1, k), 'sine', 30); tone(230, 0.2, 0.35 * k, 'triangle', 60); hiss(0.45, 0.6 * Math.min(1.2, k), 900, 90, 0.5, 'lowpass'); },
+      zap(k = 1) { for (let i = 0; i < 4; i++) hiss(0.035, 0.4 * k, rnd(2600, 7000), rnd(1200, 5000), 2.5, 'bandpass', i * 0.035 + rnd(0, 0.015), 0.002); tone(1300, 0.12, 0.06 * k, 'sawtooth', 160); },
+      thunder: () => { hiss(0.09, 0.8, 5200, 900, 0.6); tone(95, 0.6, 0.8, 'sine', 32, 0.02); hiss(0.6, 0.5, 600, 90, 0.5, 'lowpass', 0.03); },
+      chime(n) { for (let i = 0; i < n; i++) tone(1320 * Math.pow(2, [0, 4, 7, 11, 14][i % 5] / 12), 0.5, 0.07, 'sine', undefined, i * 0.035); },
+      ghost: () => { tone(520, 0.42, 0.09, 'sine', 210, 0, 0.05); tone(527, 0.42, 0.08, 'triangle', 205, 0.02, 0.05); hiss(0.35, 0.1, 900, 420, 4, 'bandpass', 0, 0.08); },
+      freeze: () => { hiss(0.3, 0.24, 6500, 3800, 2.5, 'bandpass', 0, 0.05); [2300, 2900, 3700].forEach((f, i) => tone(f, 0.24, 0.045, 'sine', f * 1.12, i * 0.05)); },
+      shatter(k = 1) { hiss(0.16, 0.5 * k, 7500, 3000, 0.8); for (let i = 0; i < 9; i++) tone(rnd(1900, 5200), 0.16, 0.07 * k, 'triangle', undefined, rnd(0, 0.16)); },
+      flutter: (k = 1) => { for (let i = 0; i < 5; i++) hiss(0.06, 0.16 * k, rnd(2400, 4200), 1800, 1.2, 'bandpass', i * 0.045, 0.015); },
+      fire: () => { hiss(0.6, 0.6, 260, 1100, 0.6, 'lowpass', 0, 0.09); hiss(0.4, 0.2, 2400, 900, 0.8, 'bandpass', 0.06, 0.05); },
+      roar: () => { tone(150, 0.75, 0.3, 'sawtooth', 62, 0, 0.12); tone(157, 0.75, 0.26, 'sawtooth', 58, 0.02, 0.12); hiss(0.7, 0.4, 480, 200, 1.4, 'bandpass', 0, 0.12); },
+      bite: () => { tone(260, 0.08, 0.6, 'square', 90); hiss(0.07, 0.6, 2200, 700); },
+      spike: () => { hiss(0.09, 0.4, 1500, 4200, 1.6); tone(170, 0.12, 0.35, 'triangle', 70); },
+      hum: (k = 1) => { tone(190, 0.5, 0.1 * k, 'sawtooth', 330, 0, 0.05); tone(760, 0.45, 0.06 * k, 'sine', 1180, 0, 0.04); },
+      blink: (k = 1) => { tone(320, 0.16, 0.22 * k, 'sine', 1900); hiss(0.14, 0.22 * k, 1200, 5200, 1.2); }, // 순간이동
+      rise: () => { tone(220, 0.55, 0.13, 'triangle', 880, 0, 0.2); hiss(0.5, 0.14, 700, 3200, 1.4, 'bandpass', 0, 0.25); },
+      star: (i = 0) => tone(1046 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][i % 10] / 12), 0.4, 0.08, 'sine'),
+      hole: () => { tone(48, 1, 0.7, 'sine', 105, 0, 0.3); hiss(0.95, 0.4, 240, 1500, 1.2, 'bandpass', 0, 0.6); },
+      // ── 정비 공간과 도전 공간 ──
+      block: () => { ring(rnd(1450, 1600), 0.11, 0.3); hiss(0.04, 0.35, 5200, 2600); }, // 무적인 것을 쳤다
+      beep: (i = 0) => tone(620 * Math.pow(2, i / 12), 0.07, 0.09, 'square', undefined),
+      lever: () => { ring(420, 0.06, 0.2); hiss(0.22, 0.25, 700, 1500, 1.5, 'bandpass', 0.03, 0.05); },
+      reel: () => { tone(1250, 0.025, 0.05, 'square', 900); hiss(0.02, 0.12, 3600, 2400); },
+      reelStop: (i) => { tone(190, 0.1, 0.45, 'triangle', 90); ring(880 * Math.pow(2, (i * 4) / 12), 0.07, 0.3); },
+      lose: () => { tone(330, 0.16, 0.1, 'triangle', 300); tone(247, 0.28, 0.1, 'triangle', 215, 0.15); },
+      win(k) { const n = 6 + k * 5, up = [0, 4, 7, 12, 16, 19, 24]; for (let i = 0; i < n; i++) tone(523 * Math.pow(2, (up[i % 7] + (k > 2 ? 5 * (Math.floor(i / 7) % 2) : 0)) / 12), 0.26, 0.11, 'triangle', undefined, i * 0.075); for (let i = 0; i < n; i++) if (i % 2 === 0) tone(2093, 0.12, 0.04, 'square', undefined, i * 0.075); },
+      gong: () => { [98, 147, 233, 311].forEach((f, i) => tone(f, 2.6 - i * 0.45, 0.2 / (1 + i * 0.6), 'sine', f * 0.985, 0, 0.02)); tone(62, 1.1, 0.5, 'sine', 48); hiss(1.4, 0.1, 420, 160, 0.8, 'lowpass', 0, 0.05); }, // 도전 공간에 들어섰다
+      reborn: () => { tone(110, 1.4, 0.3, 'sine', 440, 0, 0.4); hiss(1.3, 0.25, 400, 5200, 0.9, 'bandpass', 0, 0.6); [0, 7, 12, 16, 19, 24].forEach((k, i) => tone(330 * Math.pow(2, k / 12), 1.3, 0.09, 'sine', undefined, 0.75 + i * 0.09)); },
       click: () => tone(680, 0.05, 0.08, 'triangle', 480),
       fanfare: () => [0, 4, 7, 12, 16].forEach((s, i) => { tone(392 * Math.pow(2, s / 12), 0.7, 0.16, 'triangle', undefined, i * 0.12); tone(196 * Math.pow(2, s / 12), 0.8, 0.1, 'sine', undefined, i * 0.12); }),
     };

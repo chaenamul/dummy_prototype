@@ -15,7 +15,7 @@ window.lockTest = async function () {
   const state = () => [title() || (Game.bench ? '모루' : '걷기'), Game.paused, !!el];
   const click = async () => { view.dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true, cancelable: true })); dispatchEvent(new MouseEvent('mouseup', { button: 0 })); await bot.sleep(80); };
 
-  bot.scene(5, { mat: 3, shape: 'long', lv: 6 }); await bot.sleep(600);
+  await bot.scene({ stage: 3, swords: { wood: 12, dagger: 6 } }); await bot.sleep(600);
   await click(); ok('첫 클릭으로 고정', ['걷기', false, true], state());
   await esc(); ok('걷다가 Esc: 메뉴', ['메뉴', true, false], state());
   await bot.sleep(300); await esc(); ok('메뉴에서 Esc: 닫힘', ['걷기', false, false], state()); ok('  고정 전에도 시점이 돈다', true, await turns()); ok('  커서 숨김', 'none', getComputedStyle(view).cursor);
@@ -31,8 +31,8 @@ window.lockTest = async function () {
   const page = () => document.querySelector('#sheet [aria-selected=true]')?.dataset.v.slice(4), press = async (code) => { bot.key(code); await bot.sleep(80); return page(); };
   await bot.sleep(1400); bot.key('KeyW'); await bot.sleep(100);
   ok('걷다가 Tab: 메뉴', [true, '메뉴', true, false], [await tab(), ...state()]);
-  await press('KeyK'); if (!page()) await press('KeyK'); ok('E로 한 바퀴', ['keys', 'opts', 'stats', 'skill'], [await press('KeyE'), await press('KeyE'), await press('KeyE'), await press('KeyE')]); ok('Q로 앞 탭', 'stats', await press('KeyQ')); ok('K: 스킬트리 탭', 'skill', await press('KeyK'));
-  await press('KeyQ'); ok('다시 Tab: 닫히고 바로 고정', [true, '걷기', false, true], [await tab(), ...state()]);
+  await press('KeyK'); if (!page()) await press('KeyK'); ok('E로 한 바퀴', ['keys', 'opts', 'swords', 'stats', 'skill'], [await press('KeyE'), await press('KeyE'), await press('KeyE'), await press('KeyE'), await press('KeyE')]); ok('Q로 앞 탭', 'stats', await press('KeyQ')); ok('K: 스킬트리 탭', 'skill', await press('KeyK')); ok('G: 검 목록 탭', 'swords', await press('KeyG'));
+  await press('KeyE'); ok('다시 Tab: 닫히고 바로 고정', [true, '걷기', false, true], [await tab(), ...state()]);
   await tab(); ok('다시 열면 보던 탭', 'stats', page()); await esc(); ok('메뉴에서 Esc: 닫힘', ['걷기', false], state().slice(0, 2));
   await bot.wait(() => Game.act === 'idle'); await bot.anvil(); await tab(); ok('모루에서 Tab: 메뉴', '메뉴', title()); await tab(); ok('  다시 Tab: 모루로', '모루', state()[0]); await bot.sleep(300); await esc(); ok('  Esc: 모루 메뉴 닫힘', '걷기', state()[0]);
   return log;

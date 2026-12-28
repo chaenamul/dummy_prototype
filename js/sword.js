@@ -3,33 +3,35 @@ window.Sword = (function () {
   'use strict';
   const T = THREE, { merge, M, box, cyl } = window.World;
 
-  // w(k): 폭 비율, bend(k): 휘어짐. k는 0(슴베)~1(칼끝)
-  const tip = (k, at, pow = 1) => (k < at ? 1 : Math.pow(Math.max(0, 1 - (k - at) / (1 - at)), pow));
-  const FORM = {
-    long: { len: 1.0, wide: 0.044, thick: 0.013, w: (k) => (1 - 0.18 * k) * tip(k, 0.86, 0.8), grip: 0.25 },
-    dagger: { len: 0.46, wide: 0.043, thick: 0.013, w: (k) => (1 + 0.15 * Math.sin(k * 3.1)) * tip(k, 0.55, 0.9), grip: 0.17 },
-    saber: { len: 1.0, wide: 0.043, thick: 0.012, single: true, w: (k) => (0.86 + 0.32 * k * k) * tip(k, 0.88, 0.7), bend: (k) => -0.17 * k * k, grip: 0.27 },
-    great: { len: 1.36, wide: 0.088, thick: 0.02, w: (k) => (1 - 0.1 * Math.sin(k * 3.1)) * tip(k, 0.84, 0.85), grip: 0.38 },
-    rapier: { len: 1.16, wide: 0.02, thick: 0.013, w: (k) => (1 - 0.55 * k) * tip(k, 0.93, 1), grip: 0.2 },
+  const { FORM, LOOKS } = window.Forms;
+  const baseOf = (f) => f.grip / 2 + 0.035; // 손잡이 가운데에서 칼날이 시작하는 높이
+  // 칼날 단면: [가로, 두께]. 가로는 -1(왼쪽 날)~1(오른쪽 날)
+  const CUTS = {
+    double: (k) => { const g = k < 0.66 ? 0.45 : 1; return [[-1, 0], [-0.5, 1], [0, g], [0.5, 1], [1, 0], [0.5, -1], [0, -g], [-0.5, -1]]; }, // 양날은 가운데 홈(혈조)
+    single: () => [[-1, -0.8], [-1, 0.8], [0.05, 1], [1, 0], [0.05, -1]], // 외날은 두꺼운 등과 얇은 날
+    gem: () => [[-1, 0], [-0.35, 1], [0.35, 1], [1, 0], [0.35, -1], [-0.35, -1]],
+    flat: () => [[-1, -0.7], [-1, 0.7], [-0.8, 1], [0.8, 1], [1, 0.7], [1, -0.7], [0.8, -1], [-0.8, -1]],
+    round: () => Array.from({ length: 10 }, (_, i) => [-Math.cos((i * Math.PI) / 5), Math.sin((i * Math.PI) / 5)]),
   };
 
-  function bladeGeometry(id) {
-    const f = FORM[id], N = 30, rings = [], base = f.grip / 2 + 0.035;
-    for (let i = 0; i <= N; i++) {
-      const k = i / N, w = Math.max(0.0008, f.wide * f.w(k)), t = f.thick * (1 - 0.45 * k) * Math.min(1, w / (f.wide * 0.45)), x = f.bend ? f.bend(k) : 0;
-      // 양날은 가운데 홈(혈조), 외날은 두꺼운 등과 얇은 날
-      const pts = f.single
-        ? [[-w, -t * 0.8], [-w, t * 0.8], [0.05 * w, t], [w, 0], [0.05 * w, -t]]
-        : [[-w, 0], [-0.5 * w, t], [0, t * (k < 0.66 ? 0.45 : 1)], [0.5 * w, t], [w, 0], [0.5 * w, -t], [0, -t * (k < 0.66 ? 0.45 : 1)], [-0.5 * w, -t]];
-      rings.push(pts.map(([px, pz]) => [px + x, base + k * f.len, pz, (px / f.wide) * 0.5 + 0.5, k]));
-    }
+  // 칼날 하나. Forms의 blades 한 칸을 점과 무늬 좌표로 바꾼다
+  function bladeRaw(f, base) {
     const pos = [], uv = [], put = (...v) => v.forEach((p) => { pos.push(p[0], p[1], p[2]); uv.push(p[3], p[4]); });
-    const n = rings[0].length;
-    for (let i = 0; i < N; i++) for (let j = 0; j < n; j++) {
-      const a = rings[i][j], b = rings[i][(j + 1) % n], c = rings[i + 1][(j + 1) % n], d = rings[i + 1][j];
-      put(a, c, b, a, d, c);
+    if (f.poly) {
+      const e = new T.ExtrudeGeometry(new T.Shape(f.poly.map(([x, y]) => new T.Vector2(x, y))), { depth: 0.002, bevelEnabled: true, bevelThickness: f.thick, bevelSize: 0.016, bevelOffset: -0.012, bevelSegments: 1 }), q = e.attributes.position;
+      for (let i = 0; i < q.count; i++) put([q.getX(i), q.getY(i), q.getZ(i) - 0.001, q.getX(i) / (f.wide * 4) + 0.5, q.getY(i) / f.len]);
+    } else {
+      const N = f.N || 30, rings = [], cut = CUTS[f.cut || 'double'], w1 = f.w || (() => 1), L = f.l || (() => 1), R = f.r || (() => 1), sg = f.flip ? -1 : 1;
+      const curve = f.pts && new T.CatmullRomCurve3(f.pts.map(([x, y]) => new T.Vector3(x, y, 0))), at = (k) => (curve ? curve.getPointAt(Math.min(1, Math.max(0, k))).toArray() : [f.bend ? f.bend(k) : 0, k * f.len]);
+      for (let i = 0; i <= N; i++) {
+        const k = f.step ? f.step(i / N) : i / N, w = Math.max(0.0008, f.wide * w1(k)), t = f.t ? f.thick * f.t(k) : f.thick * (1 - 0.45 * k) * Math.min(1, w / (f.wide * 0.45)), [cx, cy] = at(k);
+        let nx = 1, ny = 0; if (curve) { const a = at(k - 0.01), b = at(k + 0.01), l = Math.hypot(b[0] - a[0], b[1] - a[1]); nx = (b[1] - a[1]) / l; ny = -(b[0] - a[0]) / l; } // 휘어진 칼날은 폭도 휘어진 쪽을 따라 돈다
+        rings.push(cut(k).map(([px, pz]) => { const x = px * w * Math.max(0.01, px < 0 ? L(k) : R(k)) * sg; return [cx + nx * x, cy + ny * x, pz * t, px * 0.5 * Math.min(1, w1(k)) + 0.5, k]; }));
+      }
+      const n = rings[0].length;
+      for (let i = 0; i < N; i++) for (let j = 0; j < n; j++) { const a = rings[i][j], b = rings[i][(j + 1) % n], c = rings[i + 1][(j + 1) % n], d = rings[i + 1][j]; put(a, c, b, a, d, c); }
+      for (let j = 1; j < n - 1; j++) { put(rings[0][0], rings[0][j], rings[0][j + 1]); put(rings[N][0], rings[N][j + 1], rings[N][j]); }
     }
-    for (let j = 1; j < n - 1; j++) put(rings[0][0], rings[0][j], rings[0][j + 1]);
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
@@ -44,10 +46,17 @@ window.Sword = (function () {
       }
       g.computeVertexNormals();
     }
+    const [x, y, z] = f.at || [0, 0, 0];
+    return g.applyMatrix4(f.down ? M(0, -base, 0, 0, 0, Math.PI) : M(x, base + y, z, 0, 0, f.rz || 0));
+  }
+  // 여러 칼날을 한 덩어리로
+  function bladeGeometry(list, base) {
+    const all = list.map((b) => bladeRaw(b, base)), g = new T.BufferGeometry();
+    for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(k, new T.Float32BufferAttribute(all.flatMap((q) => Array.from(q.attributes[k].array)), n));
     return g;
   }
   const geoCache = {};
-  const bladeOf = (id) => (geoCache[id] ??= bladeGeometry(id));
+  const bladeOf = (id) => (geoCache[id] ??= bladeGeometry(FORM[id].blades, baseOf(FORM[id])));
 
   // ── 재질 무늬 ──
   const W = 64, H = 512;
@@ -69,6 +78,9 @@ window.Sword = (function () {
     if (kind === 'patina') { for (let i = 0; i < 200; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(60,20,0,.12)' : 'rgba(255,240,220,.3)'; x.beginPath(); x.ellipse(rnd(0, W), rnd(0, H), rnd(3, 9), rnd(3, 9), 0, 0, 7); x.fill(); } for (let i = 0; i < 26; i++) { const px = Math.random() < 0.5 ? rnd(-4, 12) : rnd(W - 12, W + 4), py = rnd(0, H); for (let j = 0; j < 7; j++) { x.fillStyle = `rgba(70,190,165,${rnd(0.1, 0.32)})`; x.beginPath(); x.ellipse(px + rnd(-6, 6), py + rnd(-14, 14), rnd(2, 6), rnd(3, 11), 0, 0, 7); x.fill(); } } }
     if (kind === 'forged') for (let i = 0; i < 260; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.1)' : 'rgba(255,255,255,.35)'; x.beginPath(); x.ellipse(rnd(0, W), rnd(0, H), rnd(3, 9), rnd(3, 9), 0, 0, 7); x.fill(); }
     if (kind === 'damascus') for (let i = 0; i < 64; i++) { x.strokeStyle = `rgba(20,24,34,${rnd(0.12, 0.42)})`; x.lineWidth = rnd(1, 3); const y0 = i * 8.4; x.beginPath(); for (let px = 0; px <= W; px += 4) x.lineTo(px, y0 + Math.sin(px / 9 + i * 0.7) * 7 + Math.sin(px / 23 + i) * 6); x.stroke(); }
+    if (kind === 'wood') for (let i = 0; i < 90; i++) { x.strokeStyle = Math.random() < 0.6 ? `rgba(70,34,8,${rnd(0.12, 0.4)})` : `rgba(255,232,190,${rnd(0.15, 0.4)})`; x.lineWidth = rnd(0.6, 2.6); const px = rnd(0, W), a = rnd(2, 5); x.beginPath(); for (let y = 0; y <= H; y += 16) x.lineTo(px + Math.sin(y / 70 + i) * a, y); x.stroke(); }
+    if (kind === 'rust') { for (let i = 0; i < 260; i++) { x.fillStyle = ['rgba(90,34,10,.3)', 'rgba(200,110,50,.35)', 'rgba(50,40,40,.3)', 'rgba(255,240,220,.25)'][i % 4]; x.beginPath(); x.ellipse(rnd(0, W), rnd(0, H), rnd(2, 10), rnd(2, 12), 0, 0, 7); x.fill(); } crack(x, 'rgba(30,14,6,.6)', 2, 16); }
+    if (kind === 'leaf' || kind === 'feather') { const leaf = kind === 'leaf'; for (let i = 0; i < (leaf ? 26 : 150); i++) for (const d of [-1, 1]) { const y = (i / (leaf ? 26 : 150)) * H; x.strokeStyle = leaf ? 'rgba(20,60,10,.45)' : `rgba(90,80,70,${rnd(0.08, 0.32)})`; x.lineWidth = leaf ? 1.6 : 1; x.beginPath(); x.moveTo(W / 2, y); x.lineTo(W / 2 + d * W / 2, y - (leaf ? 26 : 34)); x.stroke(); } x.fillStyle = leaf ? 'rgba(235,255,200,.7)' : 'rgba(217,182,92,.5)'; x.fillRect(W / 2 - 1.5, 0, 3, H); }
     if (kind === 'marble') { crack(x, 'rgba(255,255,255,.7)', 6, 26); crack(x, 'rgba(0,40,30,.22)', 3, 30); }
     if (kind === 'crystal') for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '40,60,120'},${rnd(0.08, 0.3)})`; const px = rnd(0, W), py = rnd(0, H); x.beginPath(); x.moveTo(px, py); x.lineTo(px + rnd(-40, 40), py + rnd(-50, 50)); x.lineTo(px + rnd(-40, 40), py + rnd(-50, 50)); x.fill(); }
     if (kind === 'lava') { const g = glow(); crack(g, 'rgba(255,255,255,.5)', 9, 26); crack(g, '#fff', 3.5, 30); }
@@ -81,48 +93,62 @@ window.Sword = (function () {
   let env = null; // world.studio
   function bladeMaterial(t) {
     if (matCache[t]) return matCache[t];
-    const d = Logic.material(t), tx = (texCache[d.tex] ??= textures(d.tex));
+    const d = LOOKS[t], tx = (texCache[d.tex] ??= textures(d.tex));
     return (matCache[t] = new T.MeshStandardMaterial({
       color: d.color, metalness: d.metal, roughness: d.rough, map: tx.map, emissiveMap: tx.emissiveMap,
       emissive: d.glow || '#000000', emissiveIntensity: d.gi || 0, envMap: env, envMapIntensity: 1.1,
     }));
   }
 
-  // 손잡이 천과 쇠장식은 재료를 따라간다
-  const WRAP = ['#7b5230', '#4a5a44', '#6b2f2a', '#5b2e22', '#2f3f4c', '#3a2a24', '#1f4f5a', '#26345e', '#8c1f2b', '#7a1620', '#e9e2cf', '#58306b', '#dfeef2', '#2a1712', '#7d2d1b', '#1d2f6b', '#2b1d3c', '#31406e', '#a3341c', '#d9dcf0'];
-  const TRIM = ['#a86a48', '#8d918b', '#b98a35', '#8f6a35', '#a89c8c', '#4b5157', '#c8973f', '#d2a24a', '#a9adb4', '#fff0c0', '#d2a24a', '#f0d9ea', '#dff6ff', '#58453d', '#4b3a2e', '#dfe7ff', '#9b86b8', '#f3f5ff', '#fff3c8', '#aebcff'];
-  const pick = (a, i) => a[Math.min(i, a.length - 1)];
+  const lookOf = (sw) => FORM[sw.shape].look; // 재질. 형태마다 정해져 있다
 
-  function hilt(id, mat) {
-    const f = FORM[id], g = f.grip, trim = pick(TRIM, mat), wrap = pick(WRAP, mat), y = g / 2 + 0.018, cloth = [], metal = [];
+  function hilt(id, look) {
+    const f = FORM[id], g = f.grip, { trim, wrap } = LOOKS[look], y = g / 2 + 0.018, b = -g / 2, cloth = [], metal = [], glow = [];
+    const trimmed = (l) => (l || []).flat().map((p) => ({ color: trim, ...p }));
     cloth.push({ geo: cyl(0.0165, 0.019, g, 10), color: wrap, m: M() });
-    const n = Math.round(g / 0.024);
-    for (let i = 0; i < n; i++) cloth.push({ geo: new T.TorusGeometry(0.0182, 0.0042, 5, 12), color: wrap, m: M(0, -g / 2 + (i + 0.5) * (g / n), 0, Math.PI / 2 + 0.28), shade: () => (i % 2 ? 0.72 : 1.2) });
-    metal.push({ geo: new T.SphereGeometry(id === 'great' ? 0.036 : 0.027, 14, 10), color: trim, m: M(0, -g / 2 - 0.018, 0, 0, 0, 0, 1, 0.85, 1) });
-    if (id === 'long') metal.push({ geo: box(0.25, 0.026, 0.034), color: trim, m: M(0, y) }, ...[-1, 1].map((s) => ({ geo: new T.SphereGeometry(0.024, 12, 8), color: trim, m: M(s * 0.128, y) })), { geo: new T.OctahedronGeometry(0.026), color: '#e5482d', m: M(0, y, 0.012) });
-    if (id === 'dagger') metal.push({ geo: cyl(0.056, 0.05, 0.024, 16), color: trim, m: M(0, y, 0, 0, 0, 0, 1, 1, 0.55) });
-    if (id === 'saber') metal.push({ geo: cyl(0.066, 0.066, 0.014, 24), color: trim, m: M(0, y, 0, 0, 0, 0, 1, 1, 0.86) }, { geo: new T.TorusGeometry(0.062, 0.0075, 8, 28), color: trim, m: M(0, y, 0, Math.PI / 2, 0, 0, 1, 0.86, 1) }, { geo: box(0.075, 0.03, 0.026), color: '#c8973f', m: M(0, y + 0.02) });
-    if (id === 'great') for (const s of [-1, 1]) metal.push({ geo: box(0.2, 0.034, 0.042), color: trim, m: M(s * 0.095, y + 0.008, 0, 0, 0, s * 0.16) }, { geo: new T.ConeGeometry(0.026, 0.1, 7), color: trim, m: M(s * 0.205, y + 0.05, 0, 0, 0, s * -0.35) }, { geo: new T.ConeGeometry(0.022, 0.085, 6), color: trim, m: M(s * 0.1, y + 0.13, 0, 0, 0, s * -1.2) });
-    if (id === 'rapier') {
-      metal.push({ geo: new T.SphereGeometry(0.075, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2.1), color: trim, m: M(0, y - 0.035) }, { geo: cyl(0.0085, 0.0085, 0.24, 8), color: trim, m: M(0, y + 0.012, 0, 0, 0, Math.PI / 2) });
-      metal.push({ geo: new T.TorusGeometry(g / 2 + 0.012, 0.007, 7, 22, Math.PI), color: trim, m: M(0.006, 0, 0, 0, 0, -Math.PI / 2, 1, 0.62, 1) });
+    if (f.shaft) metal.push(...[-0.42, -0.2, 0.2, 0.42].map((k) => ({ geo: cyl(0.0215, 0.0215, 0.03, 12), color: trim, m: M(0, k * g) })));
+    if (!f.bare) { const w = f.shaft ? g * 0.34 : g, n = Math.round(w / 0.024); for (let i = 0; i < n; i++) cloth.push({ geo: new T.TorusGeometry(0.0182, 0.0042, 5, 12), color: wrap, m: M(0, -w / 2 + (i + 0.5) * (w / n), 0, Math.PI / 2 + 0.28), shade: () => (i % 2 ? 0.72 : 1.2) }); }
+    metal.push(...trimmed(f.guard(y)), ...trimmed(f.more?.(y, b)), ...trimmed(f.pommel ? f.pommel(b) : [{ geo: new T.SphereGeometry(0.027, 14, 10), m: M(0, b - 0.018, 0, 0, 0, 0, 1, 0.85, 1) }]));
+    if (f.wood) cloth.push(...f.wood(y, b).map((p) => ({ color: '#8a5530', ...p })));
+    if (f.cloth) cloth.push(...f.cloth(y, b));
+    if (f.jewel) (f.jewel[2] ? glow : metal).push({ geo: new T.OctahedronGeometry(f.jewel[1]), color: f.jewel[0], m: M(0, y, 0.014) });
+    if (f.glow) glow.push(...f.glow(y, b));
+    const out = [new T.Mesh(merge(cloth), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }))];
+    if (metal.length) out.push(new T.Mesh(merge(metal), new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.95, roughness: 0.28, envMap: env })));
+    if (glow.length) out.push(new T.Mesh(merge(glow), new T.MeshBasicMaterial({ vertexColors: true })));
+    return out;
+  }
+  // 떠다니는 조각. 자리는 tick에서 움직인다
+  function floats(id, look) {
+    const f = FORM[id], base = baseOf(f);
+    return (f.floats || []).map((o) => {
+      const m = o.blade ? new T.Mesh(bladeGeometry([o.blade], 0), bladeMaterial(look)) : new T.Mesh(merge([{ geo: o.geo, color: o.color, m: M() }]), o.lit ? new T.MeshBasicMaterial({ vertexColors: true }) : new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.9, roughness: 0.35, envMap: env }));
+      m.position.set(o.at[0], base + o.at[1], o.at[2]); m.rotation.z = o.rz || 0; m.userData = { o, y: base + o.at[1], keep: !!o.blade };
+      return m;
+    });
+  }
+  function tick(g, t) {
+    for (const m of g.userData.floats) {
+      const { o, y } = m.userData;
+      if (o.spin) m.rotation.z = t * o.spin;
+      if (o.orbit) { const a = t * o.orbit[1] + o.orbit[2]; m.position.set(Math.cos(a) * o.orbit[0], y, Math.sin(a) * o.orbit[0]); m.rotation.y = a * 1.6; }
+      if (o.bob) m.position.y = y + Math.sin(t * o.bob[1] + o.bob[2]) * o.bob[0];
     }
-    const a = new T.Mesh(merge(cloth), new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
-    const b = new T.Mesh(merge(metal), new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.95, roughness: 0.28, envMap: env }));
-    return [a, b];
   }
 
   // ── 강화 기운 ──
-  const BANDS = [[20, '#d58bff', 1.5], [15, '#ff4a36', 1.25], [10, '#ffc93d', 1.0], [5, '#7fdcff', 0.8]];
+  const BANDS = [[10, '#d58bff', 1.5], [8, '#ff4a36', 1.25], [5, '#ffc93d', 1.0], [3, '#7fdcff', 0.8]];
   const bandOf = (lv) => BANDS.findIndex(([n]) => lv >= n);
   const glowColor = (lv) => BANDS[bandOf(lv)]?.[1] || null;
   const auraTime = { value: 0 };
   function aura(id, lv) {
-    const b = BANDS[bandOf(lv)];
-    if (!b) return null;
+    const f = FORM[id], b = BANDS[bandOf(lv)] || (f.halo && [0, f.halo, 0.55]); // halo: 강화하지 않아도 두르는 빛
+    return b ? haze(bladeOf(id), b, f.mist || (id === 'great' ? 0.02 : 0.014)) : null;
+  }
+  function haze(geo, b, wide) {
     const m = new T.ShaderMaterial({
       transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.BackSide,
-      uniforms: { c: { value: new T.Color(b[1]) }, k: { value: b[2] }, t: auraTime, s: { value: id === 'great' ? 0.02 : 0.014 } },
+      uniforms: { c: { value: new T.Color(b[1]) }, k: { value: b[2] }, t: auraTime, s: { value: wide } },
       vertexShader: `uniform float s, t; varying float f, y; varying vec2 q;
         void main(){ vec3 p = position; y = uv.y; q = uv;
           float n = sin(p.y*22. - t*7.)*.35 + sin(p.y*47. - t*11.)*.25;
@@ -132,35 +158,38 @@ window.Sword = (function () {
       fragmentShader: `uniform vec3 c; uniform float k, t; varying float f, y; varying vec2 q;
         void main(){ float w = .65 + .35*sin(y*30. - t*9. + q.x*4.); gl_FragColor = vec4(c*k*w, (.25 + .75*f) * smoothstep(0.,.08,y)); }`,
     });
-    const mesh = new T.Mesh(bladeOf(id), m); mesh.renderOrder = 5;
+    const mesh = new T.Mesh(geo, m); mesh.renderOrder = 5;
     return mesh;
   }
 
   function build(sw) {
-    const g = new T.Group();
-    const blade = new T.Mesh(bladeOf(sw.shape), bladeMaterial(sw.mat));
-    g.add(blade, ...hilt(sw.shape, sw.mat));
+    const g = new T.Group(), f = FORM[sw.shape], look = lookOf(sw), fl = floats(sw.shape, look);
+    const blade = new T.Mesh(bladeOf(sw.shape), bladeMaterial(look));
+    g.add(blade, ...hilt(sw.shape, look), ...fl);
+    let ghost = null;
+    if (f.ghost) { ghost = new T.Mesh(bladeGeometry(f.ghost.blades, baseOf(f)), new T.MeshBasicMaterial({ color: f.ghost.color, transparent: true, opacity: 0.34, depthWrite: false, blending: T.AdditiveBlending })); ghost.renderOrder = 4; g.add(ghost); }
     const a = aura(sw.shape, sw.lv || 0); if (a) g.add(a);
-    g.traverse((o) => { if (o.isMesh && o !== a) o.castShadow = true; });
-    g.userData = { blade, aura: a, len: FORM[sw.shape].len, base: FORM[sw.shape].grip / 2 + 0.035 };
+    g.traverse((o) => { if (o.isMesh && o !== a && o !== ghost) o.castShadow = true; });
+    g.userData = { blade, aura: a, floats: fl, len: f.len, base: baseOf(f) };
     return g;
   }
-  const keyOf = (sw) => [sw.mat, sw.shape, bandOf(sw.lv || 0)].join('|');
+  const keyOf = (sw) => [lookOf(sw), sw.shape, bandOf(sw.lv || 0)].join('|');
   function dispose(g) {
-    g.traverse((o) => { if (!o.isMesh || o === g.userData.blade) return; if (o !== g.userData.aura) o.geometry.dispose(); o.material.dispose(); });
+    g.traverse((o) => { if (!o.isMesh || o === g.userData.blade) return; if (o !== g.userData.aura) o.geometry.dispose(); if (!o.userData.keep) o.material.dispose(); });
   }
 
   // ── 목록에 쓸 작은 그림: 본 렌더러로 찍어 둔다 ──
   const thumbs = {};
-  function thumb(world, { mat, shape }) {
-    const sw = { mat, shape, lv: 0 }, key = keyOf(sw);
+  function thumb(world, shape) {
+    const sw = { shape, lv: 0 }, key = keyOf(sw);
     if (thumbs[key]) return thumbs[key];
     const w = 360, h = 104, r = world.renderer, rt = new T.WebGLRenderTarget(w, h, { samples: 4, type: T.HalfFloatType });
-    const sc = new T.Scene(), len = FORM[sw.shape].len + FORM[sw.shape].grip, cam = new T.OrthographicCamera(-w / h, w / h, 1, -1, -5, 5);
+    const sc = new T.Scene(), cam = new T.OrthographicCamera(-w / h, w / h, 1, -1, -5, 5);
     sc.environment = world.studio;
     const g = build(sw), hold = new T.Group();
     g.position.y = -FORM[sw.shape].len / 2; g.rotation.y = 0.35;
-    hold.add(g); hold.rotation.z = -Math.PI / 2 + 0.06; hold.scale.setScalar(Math.min(5.6 / len, sw.shape === 'great' ? 4.2 : 4.9)); sc.add(hold);
+    hold.add(g); hold.rotation.z = -Math.PI / 2 + 0.06; sc.add(hold);
+    { hold.updateMatrixWorld(true); const box = new T.Box3(), one = new T.Box3(); g.traverse((o) => { if (o.isMesh && o !== g.userData.aura) box.union(one.setFromObject(o)); }); const s = Math.min((w / h) * 1.88 / (box.max.x - box.min.x), 1.84 / (box.max.y - box.min.y), 4.9), m = box.getCenter(new T.Vector3()); hold.scale.setScalar(s); hold.position.set(-m.x * s, -m.y * s, 0); } // 가운데에 꽉 차게
     const l = new T.DirectionalLight('#ffffff', 2.6); l.position.set(-1, 3, 3); sc.add(l, new T.AmbientLight('#ffffff', 0.9));
     const old = r.getRenderTarget(), a0 = r.getClearAlpha(), c0 = r.getClearColor(new T.Color());
     r.setRenderTarget(rt); r.setClearColor('#000000', 0); r.clear(); r.render(sc, cam);
@@ -177,5 +206,5 @@ window.Sword = (function () {
     return (thumbs[key] = c.toDataURL());
   }
 
-  return { init: (e) => { env = e; }, build, dispose, keyOf, bladeOf, bladeMaterial, glowColor, thumb, auraTime, FORM };
+  return { init: (e) => { env = e; }, build, dispose, keyOf, bladeOf, bladeMaterial, glowColor, thumb, auraTime, tick, FORM };
 })();

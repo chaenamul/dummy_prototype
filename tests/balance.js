@@ -1,219 +1,186 @@
-// 규칙 검사 + 자동 플레이로 진행 속도 재기.  실행: node tests/balance.js
+// 규칙 검사 + 자동 플레이로 진행 속도 재기.  실행: node tests/balance.js (규칙만 보려면 뒤에 rules)
 const assert = require('node:assert');
 const L = require(process.env.LOGIC || '../js/logic.js');
 
-const near = (a, b) => Math.abs(a - b) < 1e-9;
+const near = (a, b, e = 1e-6) => assert(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${a} ${b}`);
+const M = L.mods, mid = () => 0.5; // mid: 데미지 폭의 가운데, 보너스 없음
+const mk = (over = {}) => Object.assign(L.fresh(), over);
+const dummies = (s, n) => Array.from({ length: n }, () => ({ hp: L.farmHp(s.farm.p), max: L.farmHp(s.farm.p) }));
 
 // ── 규칙 ──
-{
-  // 최대 체력에 1이라도 모자라면 안 베이고, 다음 타격은 다시 최대 체력부터 시작한다
-  const s = L.fresh();
-  L.craft(s, 0, 'long', [0.5, 0.5, 0.5, 0.5, 0.5]);
-  for (let i = 0; i < 200; i++) {
-    const r = L.strike(s, () => 0.5);
-    assert(!r.kill && r.hp === 100 && r.dmg < 100, '누적 데미지로 베이면 안 된다');
-  }
-  assert.equal(s.stage, 1);
-  s.hand.lv = 8;
-  const r = L.strike(s, () => 0.5);
-  assert(r.kill && r.dmg >= r.hp && s.stage === 2);
-  for (let n = 1; n < L.LAST; n++) assert.equal(L.hpOf(n + 1), 2 * L.hpOf(n));
-  s.hand.lv = 20;
-  L.strike(s, () => 0.5);
-  assert.equal(s.stage, 3, '아무리 세게 베어도 한 번에 하나');
-}
 {
   // 숫자 단위: 앞 세 자리와 알파벳 단위. T 다음은 aa, ab, … az, ba
   const cases = [[0, '0'], [1, '1'], [999, '999'], [1000, '1K'], [1234, '1.23K'], [12345, '12.3K'], [999999, '999K'], [1e6, '1M'], [2.5e9, '2.5B'], [1e12, '1T'], [1e15, '1aa'], [7.378e21, '7.37ac'], [1e90, '1az'], [1e93, '1ba']];
   for (const [x, t] of cases) assert.equal(L.fmt(x), t);
-  for (let n = 1; n <= L.LAST; n++) assert(/^\d{1,3}(\.\d{1,2})?([KMBT]|[a-z]{2})?$/.test(L.fmt(L.hpOf(n))), n + ': ' + L.fmt(L.hpOf(n)));
+  for (let n = 1; n <= L.LAST; n++) assert(/^\d{1,3}(\.\d{1,2})?([KMBT]|[a-z]{2})?$/.test(L.fmt(L.duelHp(n))), n + ': ' + L.fmt(L.duelHp(n)));
 }
 {
-  // 강화 확률: +1부터 실패, +7부터 파괴, 합은 언제나 1, 안전 강화는 단계를 잃지 않는다
-  const m0 = L.mods({}), m5 = L.mods({ smith: 5 });
-  for (let lv = 0; lv < L.MAX_LV; lv++) for (const m of [m0, m5]) {
-    const o = L.enhOdds({ lv }, m);
-    assert(near(o.ok + o.brk + o.drop + o.stay, 1) && o.ok > 0);
-    if (m === m0) { assert.equal(o.ok < 1, lv >= 1); assert.equal(o.brk > 0, lv >= 7); }
-  }
-  assert(L.BREAKS.every((b, i, a) => !i || b >= a[i - 1]) && L.ODDS.every((b, i, a) => !i || b < a[i - 1]));
-  const s = L.fresh(); L.craft(s, 0, 'long', [1, 1, 1, 1, 1]); s.gold = 1e30; s.hand.lv = 12;
-  assert.equal(L.enhance(s, true, () => 0.999).to, 12);
-  assert.equal(L.enhance(s, false, () => 0.999).to, 11);
-  assert.equal(L.enhance(s, false, () => L.ODDS[11] + 0.001).res, 'break');
-  assert.equal(s.hand.lv, 0);
-  // 안전 강화는 단계가 오를수록 일반 강화보다 점점 더 비싸진다
-  const rate = (lv) => L.enhCost({ mat: 3, lv }, m0, true) / L.enhCost({ mat: 3, lv }, m0);
-  for (let lv = 8; lv < L.MAX_LV; lv++) assert(rate(lv) > rate(lv - 1) + 0.4, '안전 강화 비율 +' + lv);
+  // 허수아비: 연습용은 한 번에 2배, 재질마다 네 등급. 도전용은 재질마다 16배이고 첫 도전은 통나무다
+  for (let p = 0; p < 60; p++) assert.equal(L.farmHp(p + 1), 2 * L.farmHp(p));
+  for (let t = 1; t < L.LAST; t++) assert(Number.isFinite(L.duelHp(t + 1)) && L.duelHp(t + 1) === 16 * L.duelHp(t));
+  assert.deepEqual([0, 1, 2, 3, 4].map(L.farmName), ['짚 허수아비', '정예 짚 허수아비', '대장 짚 허수아비', '제왕 짚 허수아비', '통나무 허수아비']);
+  assert(L.duelName(1) === '통나무 허수아비' && L.duelName(L.GOAL) === '태양 허수아비' && L.duelName(L.GOAL + 1) === '공허 허수아비');
 }
 {
-  // 스킬: 초살과 펜촉은 +100%씩 최대 +400%, 다른 수치와는 곱해진다
-  assert.equal(L.mods({ first: 4, grudge: 9 }).first, 5);
-  assert.equal(L.mods({ first: 4, grudge: 9 }).grudge, 5);
-  const hit = (perks) => { const s = L.fresh(); L.craft(s, 0, 'long', [1, 1, 1, 1, 1]); s.hand.lv = 0; s.hand.q = 1; s.stage = 50; s.hand.mat = 5; s.skills = perks; s.grudge = 9; return L.strike(s, () => 0.5).dmg; };
-  assert(Math.abs(hit({ first: 4, grudge: 4, power: 1 }) / hit({}) - 5 * 5 * 1.15) < 1e-6);
-  // DP: 때리거나 골드를 써서는 들어오지 않고, 허수아비를 썰 때만 들어온다. 대장은 3이다
-  const s = L.fresh(); L.craft(s, 0, 'long', [1, 1, 1, 1, 1]); s.gold = 1e12; L.spend(s, 1e11); s.hand.q = 0.01; for (let i = 0; i < 99; i++) L.strike(s); assert(s.dp === 0 && s.stage === 1);
-  s.hand.q = 1e9; for (const [stage, dp] of [[2, 1], [3, 2], [4, 3], [5, 6]]) { const r = L.strike(s); assert(s.stage === stage && s.dp === dp && s.stats.dp === dp && L.dpBy(stage) === dp && r.dp === L.dpOf(stage - 1)); }
-  { const t = L.fresh(); L.craft(t, 0, 'long', [1]); t.hand.q = 1e9; t.stage = 4; t.skills = { trophy: 2, spare: 5 }; assert(L.strike(t, () => 0.39).dp === 6); t.stage = 5; assert(L.strike(t, () => 0.41).dp === 1); }
-  // 스킬트리: 앞 스킬을 필요한 만큼 찍어야 열리고, DP가 모자라거나 끝까지 배웠으면 못 찍는다
-  s.dp = 5; assert(!L.learn(s, 'crit') && L.learn(s, 'power') && !L.learn(s, 'crit') && L.learn(s, 'power') && L.learn(s, 'crit') && s.dp === 2 && L.mods(s.skills).crit === 0.05);
-  // 형태는 장검에서 시작해 하나씩 차례로 열린다
-  s.dp = 99; assert(!L.learn(s, 'long') && L.shapeOpen(s, 'long')); L.SHAPES.slice(1).forEach((x, i, all) => { for (const y of all.slice(i + 1)) assert(!L.learn(s, y.id)); assert(!L.shapeOpen(s, x.id) && L.learn(s, x.id) && L.shapeOpen(s, x.id)); });
-  assert(L.learn(s, 'saber3') && !L.learn(s, 'saber2') && L.learn(s, 'saber3')); const c = L.SKILL.saber2.cost; s.dp = c - 1; assert(!L.learn(s, 'saber2')); s.dp = 2 * c; assert(L.learn(s, 'saber2') && L.learn(s, 'saber2') && s.dp === 0 && L.hitsOf({ shape: 'saber' }, L.mods(s.skills)) === 4);
-  // 마디는 앞 스킬과 같은 갈래에 있고, 가운데서 더 멀고, 서로 겹치지 않는다
-  const spot = (k) => { const a = (L.BRANCHES.find((b) => b.id === k.branch).dir * Math.PI) / 180, [u, v] = k.at; return [u * Math.cos(a) - v * Math.sin(a), u * Math.sin(a) + v * Math.cos(a)]; };
-  for (const k of L.SKILLS) { if (k.from) { const p = L.SKILL[k.from[0]]; assert(p.branch === k.branch && p.at[0] < k.at[0] && k.from[1] <= p.max, k.id); } for (const q of L.SKILLS) if (q !== k) assert(Math.hypot(spot(k)[0] - spot(q)[0], spot(k)[1] - spot(q)[1]) > 0.97, k.id + ' ' + q.id); }
-  // 스킬 초기화: 골드를 내고 쓴 DP를 돌려받는다. 만들어 본 재료와 가진 검의 형태는 남는다
-  { const t = L.fresh(), all = 50; t.dp = all; for (const id of ['m1', 'm2', 'dagger', 'saber', 'power', 'power', 'crit']) assert(L.learn(t, id)); t.known = 1; t.hand = { id: 1, shape: 'dagger', mat: 1, q: 1, lv: 0 };
-    assert(L.wipe(t) === 0, '골드가 모자라면 안 된다'); t.gold = L.wipeCost(t); const back = L.wipeGain(t); assert(L.wipe(t) === back && t.gold === 0 && t.dp === all - L.SKILL.m1.cost - L.SKILL.dagger.cost); assert.deepEqual(t.skills, { m1: 1, dagger: 1 }); t.gold = 1e9; assert(L.wipe(t) === 0 && t.gold === 1e9); }
-  for (let t = 1; t < 40; t++) assert(L.matSkill(t)); assert.equal(L.matSkill(0), undefined);
+  // 연습용: 회복하지 않고 데미지가 쌓인다. 골드는 데미지와 상관없이 한 번 맞을 때마다 2, 썰면 10을 더. 등급마다 2배
+  const s = mk(), [d] = dummies(s, 1), m = M({}); let cut = 0, gold = 0;
+  for (let i = 0; i < 3; i++) { const h = L.land(s, L.swing(s), 0, [d], false, mid).hits[0]; gold += h.gold; cut += h.kill; assert(h.dmg === 20 && h.bonus === 1 && h.gold === (i === 2 ? 12 : 2) && h.kill === (i === 2) && d.hp === Math.max(0, 50 - 20 * (i + 1))); }
+  assert(cut === 1 && s.stats.cut === 1 && s.gold === gold); assert(gold === 16 && L.hitGold(s, m) === 2 && L.killGold(s, m) === 10 && L.fullGold(s, m, 3) === 96);
+  const over = mk({ swords: { wood: 200 } }), r = L.land(over, L.swing(over), 0, dummies(over, 3), false, mid); assert(r.hits.length === 3 && r.hits.every((h, i) => h.kill && h.over === h.dmg - 50 && h.gold === 12) && over.gold === 36, '데미지가 넘쳐도 골드는 같다');
+  assert(over.stage === 1 && over.dp === 0, '연습용은 DP를 주지 않는다');
+  // 데미지 폭은 ±8%뿐이다
+  for (const x of [0, 0.999]) { const t = mk({ swords: { wood: 100 } }), a = L.attack(t), h = L.land(t, L.swing(t), 0, dummies(t, 1), false, () => x).hits[0]; assert(h.dmg >= Math.floor(a * 0.92) && h.dmg <= a * 1.08); }
+  // 골드 보너스: 확률에 들면 그 타의 골드에만 곱해지고 데미지는 그대로다
+  const b = mk({ skills: { gold: 1, vein: 1, bonus: 1 }, farm: { p: 3 } }), h = L.land(b, L.swing(b), 0, dummies(b, 1), false, () => 0.07).hits[0]; assert(h.bonus === 2.5 && h.gold === Math.round(L.hitGold(b, M(b.skills)) * 2.5));
+  assert.equal(L.land(b, L.swing(b), 0, dummies(b, 1), false, () => 0.09).hits[0].bonus, 1);
 }
 {
-  // 스킬마다 정말 무언가가 달라진다: 숫자로 된 스킬은 모두 mods의 값을 바꾼다
-  const flat = (id) => JSON.stringify(L.mods(id ? { [id]: 1 } : {})); for (const k of L.SKILLS) if (k.stat) assert(flat(k.id) !== flat(), k.id);
+  // 도전용: 한 번 공격의 합계가 최대 체력 이상이어야 썰린다. 모자라면 아무 보상이 없고, 다음 공격은 처음부터다
+  const s = mk({ swords: { twin: 0 }, held: 'twin', stage: 9 }), one = L.duelRatio(s); assert(one < 1);
+  for (let n = 0; n < 50; n++) { const b = L.swing(s); for (let i = 0; i < 2; i++) { const { foe } = L.land(s, b, i, [], true, mid); assert(!foe.kill && foe.before === (i ? b.sum - foe.dmg : 0)); } }
+  assert(s.stage === 9 && s.gold === 0 && L.pending(s) === L.pending(mk({ stage: 9 })));
+  // 첫 타만으로는 모자라고 두 타를 합쳐야 썰리는 공격력. DP는 바로 주지 않고 환생할 때 받을 몫이 는다
+  const x = mk({ swords: { twin: 0 }, held: 'twin', stage: 7 }); while (L.duelRatio(x) < 1.05) x.swords.twin++;
+  const b = L.swing(x), a1 = L.land(x, b, 0, [], true, mid).foe; assert(!a1.kill && x.stage === 7); const a2 = L.land(x, b, 1, [], true, mid).foe; assert(a2.kill && x.stage === 8 && x.dp === 0 && a2.dp === L.dpOf(7) && x.stats.duel === 1);
+  assert.equal(L.land(x, b, 1, [], true, mid).foe, null, '한 번 공격으로 하나만');
+  // 넘친 데미지(over)를 그대로 옮긴다: 공격력과 상관없이 정해진 데미지가 들어간다
+  const u = mk({ swords: { curse: 0 }, held: 'curse', farm: { p: 4 } }), [d1, d2] = dummies(u, 2), h1 = L.land(u, L.swing(u), 0, [d1], false, mid).hits[0], h2 = L.land(u, L.swing(u), 1, [d2], false, mid, h1.over).hits[0]; assert(h1.kill && h1.over > 0 && h2.dmg === h1.over);
+  // 뒤늦게 따로 치는 타(꽃잎)는 한 번 공격에 더해지지 않는다
+  const v = mk({ swords: { flower: 0 }, held: 'flower', stage: 42 }), bl = L.swing(v), v1 = L.land(v, bl, 0, [], true, mid).foe, v2 = L.land(v, L.echo(bl), 1, [], true, mid).foe; assert(v1.before === 0 && v2.before === 0 && v2.sum === v2.dmg); near(L.blowOf('flower'), 450);
+  // 연습용과 도전용을 한꺼번에 벤다
+  const z = mk({ swords: { wood: 100 } }), r = L.land(z, L.swing(z), 0, dummies(z, 2), true, mid); assert(r.hits.length === 2 && r.foe.kill && z.stage === 2);
+  const g = mk({ swords: { great: 2500 }, held: 'great', stage: L.GOAL }); assert(L.land(g, L.swing(g), 0, [], true, mid).foe.goal && g.ended); g.stage = L.GOAL; assert(!L.land(g, L.swing(g), 0, [], true, mid).foe.goal);
+  const last = mk({ swords: { great: 1e5 }, held: 'great', stage: L.LAST }); L.land(last, L.swing(last), 0, [], true, mid); assert.equal(last.stage, L.LAST);
 }
 {
-  // 새 스킬의 효과
-  const mk = (sw, skills, over = {}) => { const s = L.fresh(); Object.assign(s, { stage: 61, skills }, over); s.hand = { id: 1, name: '', grade: '', mat: 9, shape: 'long', q: 1, lv: 0, ...sw }; return s; };
-  const ratio = (sw, skills, over, rnd = 0.5) => { const go = (k) => L.strike(mk(sw, k, over), () => rnd); return go(skills).dmg / go({}).dmg; }, is = (a, b) => assert(Math.abs(a - b) < 1e-6, `${a} ${b}`);
-  is(ratio({}, { long2: 2 }), 1.2); is(ratio({ shape: 'dagger' }, { long2: 2 }), 1); is(ratio({ shape: 'dagger' }, { dagger2: 2 }), 1.5); is(ratio({ shape: 'great' }, { great2: 1 }), 1.25); is(ratio({ shape: 'great' }, { great4: 1 }, {}, 0.01), 3.3 / 3);
-  is(ratio({}, { plain: 1 }), 1.1); is(ratio({}, { plain: 5 }, {}, 0.01), 1); is(ratio({}, { brave: 5 }), 1); is(ratio({ lv: 10 }, { brave: 3 }), 1.3);
-  is(ratio({}, { gem: 1 }), 1.1); is(ratio({ mat: 6 }, { iron: 1, gem: 3 }), 1.1); is(ratio({ mat: 13 }, { star: 1 }), 1.1); is(ratio({}, { hunt: 1 }, { stage: 60 }), 1.2); is(ratio({}, { hunt: 1 }), 1);
-  is(ratio({}, { grit: 5 }, { tries: 10 }), 1.5); is(ratio({}, { grit: 5 }, { tries: 99 }), 2); is(ratio({}, { long4: 1 }, { combo: 2 }), 1.5); is(ratio({}, { long4: 1 }, { combo: 1 }), 1);
-  is(ratio({ shape: 'saber' }, { saber3: 1, saber4: 1 }), 1.2 * 1.05); is(ratio({ shape: 'rapier' }, { rapier5: 1 }), 1.5); is(ratio({ shape: 'rapier' }, { rapier5: 1 }, { first: false }), 1); is(ratio({ shape: 'rapier' }, { rapier3: 1 }), 3.3 / 3);
-  assert(L.critOf({ shape: 'dagger' }, L.mods({ dagger3: 2 })) === 0.25 && L.critOf({ shape: 'rapier' }, L.mods({})) === 1); is(L.speedOf({ shape: 'great' }, L.mods({ great3: 1, speed: 1 })) / L.speedOf({ shape: 'great' }, L.mods({})), 1.08 * 1.05);
-  const pay = (sw, skills, over, rnd = 0.5) => { const s = mk(sw, skills, over), r = L.strike(s, () => rnd); return [r.gold / L.hitGold(r.stage), s.dp]; }, kill = { stage: 4, first: false };
-  is(pay({ shape: 'dagger' }, { dagger5: 1 })[0], 1.2); is(pay({}, { hazard: 1 }, { stage: 61 })[0], 1); is(pay({}, { hazard: 1 }, { stage: 60 })[0], 1.5); is(pay({}, { critgold: 1 }, {}, 0.01)[0], 1.5); is(pay({}, { vein: 5 }, {}, 0.09)[0], 10);
-  assert.deepEqual(pay({}, { bounty: 1, trophy: 2 }, kill), [21, 5]); is(pay({ shape: 'great' }, { great5: 2 }, kill)[0], 21); is(pay({}, { great5: 2 }, kill)[0], 11);
-  const M = L.mods, sw = { mat: 3, lv: 12 }, o0 = L.enhOdds(sw, M({})), o1 = L.enhOdds(sw, M({ guard: 5, brace: 4 })); is(o1.brk, o0.brk / 2); is(o1.stay / (o1.stay + o1.drop), 0.4); is(o1.ok + o1.brk + o1.drop + o1.stay, 1);
-  is(L.enhCost(sw, M({ safe: 4 }), true) / L.enhCost(sw, M({}), true) > 0.67 && 1, 1); assert.equal(L.matCost(3, M({ bargain: 2 })), Math.ceil(L.matCost(3) * 0.9));
-  { const s = mk({ mat: 2, lv: 12 }, { refund: 4 }, { gold: 1e9 }), r = L.enhance(s, true, () => 0.99); assert(r.res === 'stay' && r.back === Math.floor(r.cost * 0.4) && s.gold === 1e9 - r.cost + r.back); }
-  { const s = mk({ lv: 3 }, { twice: 1 }, { gold: 1e30 }); assert.equal(L.enhance(s, false, () => 0.01).to, 5); assert.equal(L.enhance(mk({ lv: 19 }, { twice: 3 }, { gold: 1e30 }), false, () => 0.01).to, 20); }
-  { const s = mk({ mat: 5 }, { salvage: 4 }), g = s.gold; assert.equal(L.melt(s) + g, Math.floor(L.matCost(5) * 0.7 + 1e-6)); assert(0.7 <= M({ bargain: 4 }).mat, '사서 녹여도 남지 않는다'); }
-  { const s = L.fresh(); s.skills = { head: 2, master: 1 }; const w = L.craft(s, 0, 'long', [1, 1, 1, 1, 1]); assert(w.lv === 2 && near(w.q, 3)); assert(near(L.beatSpeed([], M({ pace: 1 })) / L.beatSpeed([]), 0.94) && near(L.beatZone(0, M({ zone: 1 })), 1.1)); }
+  // 검: 공격력은 마지막에 만든 검을 따르고(예전 검을 들어도 같다), 배율은 손에 든 검을 따른다. 나중 검이 언제나 더 세다. 환두대도(ring)만은 레이피어보다 느린 대신 더 멀리 닿게 정했다
+  const s = mk({ swords: { wood: 12, dagger: 3 }, held: 'dagger' }); near(L.attack(s), L.atkOf('dagger', 3)); assert(L.swordAtk(s) === L.attack(s)); const a = L.attack(s); L.hold(s, 'wood'); assert.equal(L.attack(s), a);
+  L.SWORDS.forEach((w, i) => { const p = L.SWORDS[i - 1]; assert(w.i === i && w.move.hit < w.move.time && w.move.hits.length); if (p) assert(w.atk > L.atkOf(p.id, L.MAX) && w.cost > p.cost && (w.id === 'ring' || L.blowOf(w.id) / w.move.time > L.blowOf(p.id) / p.move.time * 0.999), w.id); });
+  // 범위: 검마다 하나씩 정해져 있고, 여러 타의 합이 한 번 공격이다. 떠도는 타는 도전용에게 더 세게 들어간다
+  assert.equal(L.SWORDS.length, 43); assert(new Set(L.SWORDS.map((w) => w.name)).size === 43 && new Set(L.DUMMIES).size === L.DUMMIES.length && L.GOAL === L.SWORDS.length);
+  for (const { id, move } of L.SWORDS) { assert(L.reachOf(id) >= 2.4 && move.desc && move.hits.every((h) => h.n >= 1 && (h.x > 0 || id === 'curse')), id); }
+  assert.deepEqual(['wood', 'arc', 'curse', 'feather', 'flower', 'flying', 'void'].map(L.foeHits), [1, 11, 1, 16, 1, 36, 5]);
+  const at = { x: 0, z: 0, yaw: 0 }, on = (a, x, z) => L.inArea(a, at, x, z), A = (id) => L.SWORD[id].move.area; // 앞은 -z
+  assert(on(A('long'), 0, -2) && !on(A('long'), 0, 2) && on(A('long'), 0, -4.2) && !on(A('long'), 0, -4.5) && on(A('long'), 0, -0.5) && !on(A('long'), 0.7, 0.2) && on(A('wave'), 0, 2) && !on(A('wave'), 0, 3) && on(A('wave'), 0, -4.8) && on(A('ring'), 0.8, -6) && !on(A('ring'), 1.4, -3) && !on(A('rapier'), 0, -6) && on(A('great'), 0, -5) && !on(A('great'), 0, -6) && on(A('cleaver'), 3, -1));
+  // 글라디우스: 찌르기와 베기를 한 번씩 번갈아 한다. 찌르기는 줄지어 선 것을 둘까지만 꿰뚫는다
+  const { hits, turns, areas } = L.SWORD.gladius.move, { gap } = L.FIELD; assert(turns && hits.every((h) => h.x === 1.2 && h.n === 1) && JSON.stringify(areas[1]) === JSON.stringify(A('gladius')) && L.blowOf('gladius') === 1.2 && L.foeHits('gladius') === 1);
+  for (let d = 0.7; d < 2.8; d += 0.05) { const n = [0, 1, 2, 3].filter((k) => on(areas[0], 0, -d - k * gap)).length; assert(n === (d + gap <= 2.8 ? 2 : 1), d + ': ' + n); }
+  assert(L.hitText('gladius') === '찌르기 120%, 베기 120%' && L.hitText('arc') === '7,500% + 전기 3,000% x 10' && L.hitText('wood') === '100%');
+  // 목검을 들고 시작한다. 앞의 검이 있으면 다음 검이 보이고, 앞의 검이 +10이면 도전과 상관없이 골드로 제작한다
+  const c = L.fresh(); c.gold = 1e9; assert(c.held === 'wood' && L.shown(c, 'wood') && L.shown(c, 'dagger') && !L.shown(c, 'gladius') && !L.known(c, 'dagger') && !L.ready(c, 'dagger') && !L.craft(c, 'dagger'));
+  c.swords.wood = 10; c.gold = L.craftCost('dagger', M({})); assert(c.stage === 1 && L.ready(c, 'dagger') && L.known(c, 'dagger') && L.craft(c, 'dagger') && c.held === 'dagger' && c.gold === 0 && c.stats.crafted === 1 && c.seen === 2 && L.shown(c, 'gladius')); assert(!L.hold(c, 'dagger') && !L.hold(c, 'great') && L.hold(c, 'wood'));
 }
 {
-  // 골드는 데미지와 상관없이 단계로만 정해지고, 썰면 열 번 때린 값을 더 받는다
-  const earn = (sw, stage, perks = {}, rnd = 0.5) => { const s = L.fresh(); L.craft(s, 0, 'long', [1, 1, 1, 1, 1]); Object.assign(s.hand, sw); s.stage = stage; s.skills = perks; return L.strike(s, () => rnd); };
-  assert.equal(earn({ lv: 0 }, 1).gold, 1); assert.equal(earn({ lv: 0 }, 3).gold, 3); assert.equal(earn({ lv: 20 }, 1).gold, 11);
-  for (const x of L.SHAPES) assert.equal(earn({ shape: x.id, lv: 3 }, 30).gold, earn({ mat: 4, lv: 3 }, 30).gold * (x.move.hits || 1));
-  assert.equal(earn({ lv: 0 }, 9, { gold: 2 }).gold, L.hitGold(9) * 2);
-  for (let n = 1; n < L.LAST; n++) assert(L.hitGold(n + 1) > L.hitGold(n));
-  // 형태마다 공격은 하나다. 한 번 때린 데미지는 공격력 × 배율 × 타수이고, 세검의 찌르기만 반드시 치명타이며 치명타 데미지는 다른 검과 같다
-  const base = L.mods({}); assert.equal(L.SHAPE.great.move.x, 4, '내려찍기는 400%');
-  for (const x of L.SHAPES) {
-    const sw = { shape: x.id, mat: 9 }, mv = L.moveOf(sw, base), r = earn(sw, 60), long = earn({ mat: 9 }, 60); assert(mv.hit < mv.time && r.crit === !!x.move.sure && r.hits.length === mv.hits);
-    assert(Math.abs(r.dmg / long.dmg - x.atk * x.move.x * mv.hits * (x.move.sure ? L.critXOf(base) : 1)) < 1e-6);
-  }
-  // 연속 베기: 타마다 일반 공격과 같은 데미지이고 치명타와 스킬도 따로 붙는다. 골드도 타마다 받고, 합친 데미지로 썬다
-  const pair = (seq, perks = {}, over = {}) => { const s = L.fresh(); s.skills = { saber: 1, ...perks }; L.craft(s, 0, 'saber', [1, 1, 1, 1, 1]); Object.assign(s, { stage: 60 }, over); s.hand.mat = 9; const g = s.gold; let i = 0; const one = L.attack(s.hand, L.mods(perks)), r = L.strike(s, () => seq[i++]); return { s, r, one, g }; };
-  { const { s, r, one, g } = pair([0.1, 0.5, 0.9, 0.5]); assert.deepEqual(r.hits.map((h) => h.crit), [true, false]);
-    assert(near(r.hits[0].dmg / one, L.critXOf(base)) && near(r.hits[1].dmg / one, 1) && r.dmg === r.hits[0].dmg + r.hits[1].dmg);
-    assert(s.gold - g === 2 * L.hitGold(60) && s.stats.swings === 2); }
-  { const { r } = pair([0.9, 0.5, 0.9, 0.5], { first: 1, grudge: 1 }, { grudge: 8 }); assert.deepEqual(r.hits.map((h) => h.tags), [['초살'], ['펜촉']]); }
-  { const s = L.fresh(); s.skills.saber = 1; L.craft(s, 0, 'saber', [1, 1, 1, 1, 1]); s.hand.q = 1; s.hand.mat = 0; const a = L.attack(s.hand, base); s.hand.q = (0.6 * L.hpOf(1)) / a; const g = s.gold, r = L.strike(s, () => 0.5); assert(r.hits.every((h) => h.dmg < r.hp) && r.kill && s.stage === 2 && s.gold - g === (2 + L.KILL) * L.hitGold(1)); }
+  // 강화: 언제나 성공하고 비용이 계속 오른다. 마지막 +10에서 두 배가 되고, 그 위로는 강화할 수 없다
+  const m = M({}); for (const w of L.SWORDS) for (let lv = 0; lv < L.MAX; lv++) { assert(L.enhCost(w.id, lv + 2, m) > L.enhCost(w.id, lv, m) && L.atkOf(w.id, lv + 1) > L.atkOf(w.id, lv)); if (lv % 10 === 9) assert(L.atkOf(w.id, lv + 1) / L.atkOf(w.id, lv) > 2); }
+  const s = mk({ gold: L.enhSum('wood', 0, 10, m) }); assert(L.toMax(0) === 10 && L.toMax(7) === 3 && L.toMax(10) === 0 && !L.enhance(s, 'wood', 11) && L.enhance(s, 'wood', 10) && s.gold === 0 && s.swords.wood === 10 && !L.enhance(s, 'wood') && !L.enhance(s, 'dagger')); near(L.atkOf('wood', 10), 20 * 2 * 2); s.gold = 1e9; assert(!L.enhance(s, 'wood') && s.gold === 1e9 && L.revive({ ...s, swords: { wood: 45 } }).swords.wood === 10);
 }
 {
-  // 손과 거치대: 들기, 걸기, 바꾸기, 꽉 차면 제작 불가, 손에 든 검 녹이기
-  const s = L.fresh(), five = [0.5, 0.5, 0.5, 0.5, 0.5];
-  for (let i = 0; i < 6; i++) assert(L.craft(s, 0, 'long', five));
-  assert.equal(L.swords(s).length, 6); assert.equal(L.craft(s, 0, 'long', five), null);
-  const [a, b] = [s.hand.id, s.rack[2].id]; L.swapRack(s, 2); assert(s.hand.id === b && s.rack[2].id === a);
-  for (let i = 0; i < 5; i++) { L.swapRack(s, i); L.melt(s); L.swapRack(s, i); }
-  assert.equal(L.swords(s).length, 1); L.swapRack(s, 0); assert(!s.hand && s.rack[0]); L.swapRack(s, 0);
-  s.hand.mat = 2; const g = s.gold; assert.equal(L.melt(s), Math.floor(L.matCost(2) * 0.3)); assert(!s.hand && s.gold > g); assert.equal(L.melt(s), 0);
-  assert(L.craft(s, 0, 'long', five), '다 녹여도 다시 만들 수 있다');
-  s.hand = { ...s.hand, mat: 2 }; L.swapRack(s, 1); s.hand = { ...s.rack[1], mat: 0, id: 99 }; assert(L.melt(s, 1) === Math.floor(L.matCost(2) * 0.3) && !s.rack[1] && s.hand.id === 99); assert.equal(L.melt(s, 1), 0);
-  // 재료는 스킬트리에서 열면 앞 재료로 제작해 보지 않아도 바로 쓸 수 있다
-  assert(L.matOpen(s, 0) && !L.matOpen(s, 1) && L.craft(s, 1, 'long', five) === null); s.skills = { m1: 1, m2: 1 }; assert(L.matOpen(s, 1) && L.matOpen(s, 4) && !L.matOpen(s, 5)); assert.equal(L.craft(s, 0, 'dagger', five), null, '형태도 스킬트리로 연다');
-  assert(L.craft(s, 5, 'long', five) === null && L.craft(s, 4, 'long', five) && s.known === 4);
-  // 치명타 데미지 스킬은 다른 데미지 스킬보다 조금만 높다
-  assert(near(L.critXOf(L.mods({ critx: 1 })), 3.25));
+  // 허수아비 상점: 재질은 도전용을 썬 만큼만, 처음에는 제왕 짚까지
+  const s = mk({ gold: 1e200 }); while (L.buy(s, 'grade')); assert(s.farm.p === 3 && L.ware(s, 'grade').shut); s.stage = 3; while (L.buy(s, 'grade')); assert(s.farm.p === 11 && L.tierOf(11) === 2);
+  // 나머지 상품: 살수록 비싸지고, 한도까지만 살 수 있다. 모두 레벨 1에서 시작하고, 보물 허수아비도 처음부터 조금은 나온다
+  const w = mk({ gold: 1e200 }); assert(L.WARES.every(({ id }) => L.ware(w, id).lv === 1) && L.perk(w, 'odds') === 0.01 && !L.ware(w, 'rich').shut);
+  for (const { id, max } of L.WARES) if (max) { let was = 0; for (let k = 0; k < max; k++) { const c = L.ware(w, id).cost, v = L.perk(w, id), g = w.gold; assert(c > was && L.buy(w, id) && L.perk(w, id) > v && w.gold <= g && L.ware(w, id).lv === k + 2, id); was = c; } assert(L.ware(w, id).full && !L.buy(w, id), id); }
+  near(L.perk(w, 'odds'), 0.15); assert(L.perk(w, 'hit') === 22 && L.perk(w, 'kill') === 85 && L.countOf(mk()) === 9 && L.countOf(mk({ skills: { wide: 5, deep: 5 } })) === L.FIELD.most ** 2 && L.gridOf(mk({ skills: { wide: 1 } })).cols === 4 && L.gridOf(mk({ skills: { deep: 2 } })).rows === 5); near(L.perk(w, 'rich'), 15); near(L.perk(w, 'combo'), 0.05); near(L.perk(w, 'cap'), 50); near(L.perk(w, 'time'), 5); assert(L.ware(mk({ skills: { straw: 1 } }), 'combo').cost < L.ware(mk(), 'combo').cost);
 }
 {
-  // 첫 버전 저장본도 이어진다
-  const old = { v: 1, gold: 5e9, stage: 12, swords: [1, 2, 3, 4, 5, 6].map((id) => ({ id, shape: 'long', mat: 1, q: 1, lv: id })), eq: 3, nextId: 7, perks: { power: 2, first: 1 }, offer: ['power', 'gold', 'crit'], stats: { swings: 9 }, opts: { auto: true, mute: true } };
-  const s = L.revive(JSON.parse(JSON.stringify(old)));
-  assert(s.v === 12 && s.hand.id === 3 && s.hand.mat === 3 && s.rack.map((w) => w.id).join() === '1,2,4,5,6' && s.gold === 1 && s.skills.m1 === 1 && s.skills.m2 === 1 && !s.skills.m3 && s.dp === L.dpBy(12) - 2 && s.opts.mute && s.stats.swings === 9);
-  assert.deepEqual(L.revive(JSON.parse(JSON.stringify(s))), s);
-  // 2판 저장본은 재료 이름이 그대로이고 공격력이 줄지 않는다
-  const NAMES = ['구리', '청동', '무쇠', '강철', '은'];
-  NAMES.forEach((n, i) => { const w = L.revive({ v: 2, hand: { id: 1, shape: 'long', mat: i, q: 1, lv: 0 } }).hand; assert.equal(L.material(w.mat).name, n); });
-  assert.equal(L.revive({ v: 2, hand: { id: 1, shape: 'long', mat: 17, q: 1, lv: 0 } }).hand.mat, L.MATERIALS.length);
-  // 3판까지의 골드는 때린 횟수로 옮긴다
-  const v3 = L.revive({ v: 3, gold: 1e15, spent: 1e8, stage: 14, taken: 6, hand: { id: 1, shape: 'long', mat: 5, q: 1, lv: 3 }, perks: { perfect: 2, zone: 1, power: 3 }, offer: ['zone', 'power', 'gold'], stats: { perfects: 7 } });
-  assert(v3.skills.m3 === 1 && v3.dp === L.dpBy(14) - 4 && v3.gold === L.hitGold(14) && v3.hand.mat === 5);
-  // 10판까지의 레벨과 SP는 없어지고, 썬 만큼 DP를 다시 받는다
-  const v4 = L.revive({ v: 4, gold: 500, spent: 1000, stage: 9, taken: 7, hand: { id: 1, shape: 'saber', mat: 3, q: 1, lv: 3 }, perks: { gold: 7 } });
-  assert(v4.skills.saber === 1 && v4.skills.dagger === 1 && v4.skills.m2 === 1 && v4.dp === L.dpBy(9) - 4 && v4.gold === 500 && v4.spent === 1000 && v4.hand.mat === 3);
-  // 7판(체력이 10배씩 오르던 때)의 가장 센 한 방은 같은 단계의 값으로 옮긴다
-  assert.equal(L.revive({ v: 7, stats: { top: 1e10 } }).stats.top, L.hpOf(9)); assert.equal(L.revive({ v: 8, stats: { top: 1e10 } }).stats.top, 1e10);
-  assert(L.revive({ v: 2, gold: 1e30, stage: 5 }).gold <= 300 * L.hitGold(5));
-  const bad = L.revive({ v: 2, gold: 'x', stage: 1e9, hand: { shape: '??' }, rack: 'no', offer: ['nope'] });
-  assert(bad.gold === 0 && bad.stage === L.LAST && bad.hand === null && bad.rack.length === 5 && bad.dp >= 0);
-  const v10 = L.revive({ v: 10, stage: 20, xp: 300, taken: 9, sp: 4, known: 1, hand: { id: 1, shape: 'great', mat: 1, q: 1, lv: 0 }, skills: { m1: 1, dagger: 1, saber: 1, great: 1, luck: 3, power: 5 } }); assert(v10.dp === L.dpBy(20) - 4); assert.deepEqual(v10.skills, { m1: 1, dagger: 1, saber: 1, great: 1 });
-  // 11판의 특수 공격 스킬은 그 자리의 새 스킬이 된다
-  assert.deepEqual(L.revive({ v: 11, seed: 5, skills: { normal: 2, special: 3, spgold: 1, great4: 1 } }).skills, { great4: 1, plain: 2, brave: 3, hazard: 1 });
-  // 12판은 찍은 스킬과 남은 DP를 그대로 읽고, 없는 스킬과 넘치는 레벨은 버린다
-  const v11 = L.revive({ v: 12, dp: 1, skills: { power: 2, crit: 99, nope: 3 }, opts: { vol: 0.3, sens: 99 } }); assert(v11.dp === 1 && v11.skills.power === 2 && v11.skills.crit === 5 && !('nope' in v11.skills) && v11.opts.vol === 0.3 && v11.opts.sens === 3);
+  // 보물 허수아비: 번 골드가 rich배. 데미지는 그대로다
+  const s = mk({ swords: { wood: 100 }, shop: { rich: 2 } }), [a, b] = dummies(s, 2); b.rich = true; const [x, y] = L.land(s, L.swing(s), 0, [a], false, mid).hits.concat(L.land(Object.assign(s, { combo: { n: 0, left: 0 } }), L.swing(s), 0, [b], false, mid).hits); assert(y.rich === 7 && y.gold === x.gold * 7 && x.dmg === y.dmg && s.stats.rich === 1);
+  // 콤보: 일격에 썬 것만 센다. 둘째부터 하나마다 골드가 1%씩, 10콤보까지 는다. 시간 안에 썰지 못하면 끊긴다
+  const c = mk({ swords: { wood: 100 } }), g = Array.from({ length: 12 }, () => L.land(c, L.swing(c), 0, dummies(c, 1), false, mid).hits[0].gold); assert(g[0] === 12 && g[1] === Math.round(12 * 1.02) && g[9] === 13 && g[11] === 13 && c.combo.n === 12 && c.stats.combo === 12);
+  const [w] = dummies(c, 1); w.hp = 40; const hurt = L.land(c, L.swing(c), 0, [w], false, mid).hits[0]; assert(hurt.kill && c.combo.n === 12 && hurt.gold === 12, '다친 것을 썰면 콤보도 콤보 골드도 없다');
+  L.coolCombo(c, 1.9); assert(c.combo.n === 12); c.swords.wood = 0; L.land(c, L.swing(c), 0, dummies(c, 1), false, mid); assert(c.combo.left < 0.2); L.coolCombo(c, 0.2); assert(c.combo.n === 0 && L.comboBonus(c) === 0);
+  const t = mk({ swords: { twin: 0 }, held: 'twin', farm: { p: 0 } }); t.swords.twin = 0; const [v] = dummies(t, 1); v.hp = v.max = L.attack(t) * 3; const bl = L.swing(t); L.land(t, bl, 0, [v], false, mid); assert(t.combo.n === 0 && L.land(t, bl, 1, [v], false, mid).hits[0].kill && t.combo.n === 1, '한 공격의 여러 타로 썰어도 일격이다');
 }
 {
-  // 제작 막대: 성공해야만 빨라지고, 처음 30%의 재료까지는 칸이 그대로다가 마지막 재료에서 절반이 된다
-  assert(L.beatSpeed([0.1, 0.1]) === L.beatSpeed([])); for (let n = 1; n < 5; n++) assert(L.beatSpeed(Array(n).fill(0.4)) > L.beatSpeed(Array(n - 1).fill(1)));
-  const N = L.MATERIALS.length; assert(L.beatZone(0) === 1 && L.beatZone(Math.floor(0.3 * (N - 1))) === 1 && near(L.beatZone(N - 1), 0.5) && near(L.beatZone(N + 9), 0.5));
-  for (let t = Math.ceil(0.3 * (N - 1)); t < N - 1; t++) assert(L.beatZone(t + 1) < L.beatZone(t));
+  // 환생: 도전을 하나라도 넘으면 할 수 있다. 골드와 검, 재질, 도전이 처음으로 돌아가고 이번 생에 넘은 도전만큼 DP를 받는다. 상점의 나머지와 스킬, 기록은 남는다
+  const s = mk({ swords: { wood: 10, dagger: 10, gladius: 3 }, held: 'gladius', seen: 3, gold: 1e9 }); assert(!L.canRebirth(s) && L.pending(s) === 0 && !L.rebirth(s)); Object.assign(s, { stage: 2 }); assert(L.canRebirth(s) && L.pending(s) === 2);
+  Object.assign(s, { stage: 8, farm: { p: 20 }, shop: { odds: 2 }, skills: { power: 3 }, dp: 4 }); const dp = L.pending(s); assert(dp === [1, 2, 3, 4, 5, 6, 7].reduce((a, t) => a + L.dpOf(t), 0) && dp > 15); for (let t = 1; t < L.GOAL; t++) assert(L.dpOf(t + 1) >= L.dpOf(t));
+  assert(L.rebirth(s) && s.births === 1 && s.dp === 4 + dp && s.stats.dp === dp && s.gold === 0 && s.stage === 1 && s.seen === 3 && s.farm.p === 0 && s.shop.odds === 2 && s.skills.power === 3 && L.pending(s) === 0 && !L.canRebirth(s)); assert.deepEqual(s.swords, { wood: 0 }); near(L.attack(s), 320); assert(L.dpCost(L.SKILL.wide, 0) === 1 && L.dpCost(L.SKILL.deep, 4) === 256);
+  // 환생해도 본 검은 안다: 만들어 본 것과, +10으로 이름이 드러난 다음 검까지
+  { const r = mk({ stage: 3, swords: { wood: 10, dagger: 10, gladius: 10 }, held: 'gladius', seen: 3 }); L.rebirth(r); assert(r.seen === 3 && r.met === 4 && L.known(r, 'long') && !L.known(r, 'throwing') && !L.owned(r, 'dagger') && L.revive(JSON.parse(JSON.stringify(r))).met === 4); }
+  // 디버그: 모든 검을 얻었다가 되돌리면 전과 같다. 저장해도 이어지고, 빌린 검은 환생 배율과 본 검에 들어가지 않는다
+  { const s = mk({ swords: { wood: 10, dagger: 3 }, held: 'dagger', seen: 2, stage: 2 }), was = JSON.stringify(s); assert(L.lend(s) && !L.lend(s) && L.SWORDS.every((w) => L.owned(s, w.id)) && L.lvOf(s, 'dagger') === 3 && L.hold(s, 'sun')); assert.deepEqual(L.revive(JSON.parse(JSON.stringify(s))), s);
+    const r = L.revive(JSON.parse(JSON.stringify(s))); assert(L.giveBack(s) && !L.giveBack(s)); assert.equal(JSON.stringify(s), was); assert(L.rebirth(r) && r.loan === null && r.rise === 2 && r.seen === 2 && !L.owned(r, 'dagger')); }
+  // 숫자 적기
+  for (const [t, x] of [['1500', 1500], ['1,500', 1500], ['2.5M', 2.5e6], [' 3aa ', 3e15], ['1.2ab', 1.2e18], ['2ba', 2e93], ['7t', 7e12]]) near(L.parse(t), x, 1e-9); for (const t of ['', 'abc', '0', '-5', '1x', '1..2', '5 aaa']) assert(L.parse(t) === null, t);
+  // 환생 배율: 만들어 본 검마다 1.6배로 골드만 는다. 예전 재질까지는 짚을 썰어도 이미 그만큼 벌고, 재질을 올릴수록 줄지 않으며, 닿은 뒤로는 다시 2배씩이다
+  { const r = mk({ stage: 8, swords: { twin: 0 }, held: 'twin' }), a = L.attack(mk()); near(L.riseTo(r), 1.6 ** 8); L.rebirth(r); assert(r.rise === 8 && L.attack(r) === a); near(L.riseOf(r), 1.6 ** 8); near(L.yieldOf(mk(), 5), 32); const q = L.backOf(r); near(L.yieldOf(r, 0), 1.6 ** 8 * 2 ** (q - 2)); for (let p = 0; p < q; p++) assert(L.yieldOf(r, p + 1) > L.yieldOf(r, p)); near(L.yieldOf(r, q + 1), 1.6 ** 8 * 2 ** (q + 1)); r.stage = 2; L.rebirth(r); assert(r.rise === 8, '덜 가고 환생해도 배율은 줄지 않는다'); }
+  // 공격력 스킬은 곱하지 않고 더한다: 처음에는 크고, 검이 좋아지면 티가 나지 않는다
+  const late = mk({ swords: { great: 10 } }), late2 = mk({ swords: { great: 10 }, skills: { power: 5 } }); near(L.attack(late2) - L.attack(late), 500, 1e-3); assert(L.attack(late2) / L.attack(late) < 1.0001 && L.attack(mk({ skills: { power: 1 } })) / L.attack(mk()) === 6);
+  // 시작 골드와 대물림: 배우는 즉시, 그리고 환생할 때마다 받는다. 초기화하고 다시 배워도 한 생에 두 번 받지 않는다
+  const k = mk({ births: 1, dp: 1e4, skills: { haggle: 1, bargain: 1 } }); assert(L.learn(k, 'seed') && k.gold === 1e4 && L.learn(k, 'seed') && k.gold === 2e4 && L.learn(k, 'keep') && k.swords.wood === 10 && k.swords.dagger === 10 && k.seen === 2 && !L.owned(k, 'gladius')); k.gold = 5e6; L.wipe(k); const g = k.gold; for (const id of ['haggle', 'seed', 'seed']) assert(L.learn(k, id)); assert(k.gold === g && L.learn(k, 'seed') && k.gold === g + 1e4);
+  k.skills.keep = 2; k.stage = 3; assert(L.rebirth(k) && k.gold === 3e4 && k.held === 'gladius' && Object.keys(k.swords).length === 3);
+}
+{
+  // 슬롯머신: 건 골드를 내고 돌린다. 셋이 같으면 배율만큼 받는다. 받기 전에는 다시 돌지 않는다
+  const s = mk({ gold: 1000 }), from = (...l) => () => l.shift() ?? 0.5; assert(L.spin(s) === null && L.setBet(s, 5000) === 1000 && L.setBet(s, 300) === 300);
+  const no = L.spin(s, from(0.99, 0.1, 0.1, 0.1)); assert(no.hit === -1 && s.gold === 700 && s.slot.win === 0 && new Set(no.reels).size === 3, '셋이 모두 다른 꽝');
+  { const q = mk({ gold: 1e6 }), n = { near: 0, far: 0 }; L.setBet(q, 1); for (let i = 0; i < 1000; i++) { const { hit, reels: [a, b, c] } = L.spin(q, from((i + 0.5) / 1000, Math.random(), Math.random(), Math.random())); q.slot.win = 0; if (hit < 0) { assert(b !== c && a !== c); n[a === b ? 'near' : 'far']++; } } assert(n.near === 50 && n.far === 50, '꽝 10%의 절반은 앞의 둘이 같다'); }
+  const yes = L.spin(s, from(0)); assert(yes.hit === 0 && yes.reels.join() === '0,0,0' && s.gold === 400 && s.slot.win === 150 && L.spin(s) === null && s.gold === 400); assert(L.cash(s) === 150 && s.gold === 550 && s.slot.win === 0 && s.stats.won === 0);
+  assert(L.spin(s, from(0.87)).win === 1500 && L.cash(s) === 1500 && s.stats.won === 1500 && s.stats.spins === 3); near(L.REELS.reduce((a, q) => a + q.p, 0), 0.9); assert.deepEqual(L.REELS.map((q) => q.x), [0.5, 1, 5, 20, 100]);
+  s.gold = 100; assert(L.spin(s) === null, '건 골드가 모자라면 돌지 않는다');
+}
+{
+  // 스킬: 숫자로 된 스킬은 모두 mods를 바꾸고, 앞 스킬과 DP가 있어야 찍힌다. 초기화하면 쓴 DP를 돌려받는다
+  const flat = (id) => JSON.stringify(M(id ? { [id]: 1 } : {})); for (const k of L.SKILLS) assert(flat(k.id) !== flat(), k.id);
+  assert(M({ power: 2 }).atk === 200 && M({ power: 5, power2: 1 }).atk === 100500 && M({ power: 99 }).atk === 500); near(M({ gold: 2, gold2: 1 }).gold, 1.4 ** 3); near(M({ vein: 5 }).odds, 0.2); near(M({ bonus: 6 }).bonus, 5); near(M({ haggle: 5 }).enh, 0.94 ** 5);
+  near(L.speedOf('wood', M({ speed: 2 })) / L.speedOf('wood', M({})), 1.1); const a = mk({ skills: { duel: 5 } }); near(L.duelRatio(a) / L.duelRatio(mk()), 2);
+  const s = mk({ dp: 13 }); assert(!L.learn(s, 'power'), '첫 환생 전에는 잠겨 있다'); s.births = 1; assert(!L.learn(s, 'duel') && L.learn(s, 'power') && L.learn(s, 'power') && L.learn(s, 'power') && L.learn(s, 'duel') && s.dp === 7 && L.learn(s, 'duel') && s.dp === 1 && !L.learn(s, 'speed'));
+  assert.equal(L.wipe(s), 0, '골드가 모자라면 안 된다'); s.gold = L.wipeCost(s); assert(L.wipe(s) === 12 && s.dp === 13 && s.gold === 0); assert.deepEqual(s.skills, {});
+  const spot = (k) => { const r = (L.BRANCHES.find((b) => b.id === k.branch).dir * Math.PI) / 180, [u, v] = k.at; return [u * Math.cos(r) - v * Math.sin(r), u * Math.sin(r) + v * Math.cos(r)]; };
+  for (const k of L.SKILLS) { if (k.from) { const p = L.SKILL[k.from[0]]; assert(p.branch === k.branch && p.at[0] < k.at[0] && k.from[1] <= p.max, k.id); } for (const o of L.SKILLS) if (o !== k) assert(Math.hypot(spot(k)[0] - spot(o)[0], spot(k)[1] - spot(o)[1]) > 0.95, k.id + ' ' + o.id); }
+}
+{
+  // 저장: 그대로 되살아나고, 예전 판은 처음부터 하되 옵션만 남는다. 이상한 값은 걸러 낸다
+  const s = mk({ gold: 5e9, stage: 4, swords: { wood: 10, dagger: 7 }, held: 'dagger', seen: 5, births: 1, rise: 4, seeded: 3e4, slot: { bet: 5, win: 50, hit: 1 }, farm: { p: 9 }, shop: { odds: 2, combo: 1 }, skills: { power: 3 }, dp: 2 }), copy = JSON.parse(JSON.stringify(s)); assert.deepEqual(L.revive(copy), s);
+  const old = L.revive({ v: 12, gold: 5e9, stage: 40, hand: { id: 1, shape: 'long' }, opts: { mute: true, vol: 0.3, sens: 2 } }); assert(old.gold === 0 && old.stage === 1 && old.held === 'wood' && old.opts.mute && old.opts.vol === 0.3 && old.opts.sens === 2);
+  const bad = L.revive({ v: L.VERSION, gold: 'x', stage: 1e9, swords: { wood: -4, nope: 3, dagger: 'a' }, held: 'great', farm: { p: 1e9 }, shop: { odds: 99, rich: 'x', count: 5, nope: 1 }, skills: { power: 99, nope: 1 }, opts: { sens: 99 } }); assert.deepEqual(bad.shop, { odds: 10 }); assert(bad.gold === 0 && bad.stage === L.LAST && bad.held === 'wood' && bad.swords.wood === 0 && !('nope' in bad.swords) && bad.farm.p === L.farmTop(bad) && bad.skills.power === 5 && L.revive({ ...s, skills: { power: 10, power2: 7 } }).dp === 2 + 5 + 8 && bad.opts.sens === 3);
+  for (const x of [null, undefined, 3, 'x', {}]) assert.deepEqual(L.revive(x), L.fresh());
 }
 
-// ── 자동 플레이 ──
-// `node tests/balance.js rules`는 여기서 멈추고 위의 규칙만 본다
-function rng(seed) { return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296); }
-
-// cap(재료): 이 강화 단계까지만 올리고 그 뒤로는 다음 재료값을 모은다. farm: 골드는 단검으로 바꿔 들고 번다
-function play(seed, skill, cap, farm) {
-  const R = rng(seed), s = L.fresh();
-  let t = 25, near = true; // near: 모루 앞에 있는가
-  const at = [], brk = [], tierAt = [], lvAt = [];
-  const scores = () => Array.from({ length: L.HITS }, () => (R() < skill ? 1 : R() < 0.7 ? 0.6 : 0.2));
-  const shapeFor = () => { const ok = L.SHAPES.filter((x) => L.shapeOpen(s, x.id) && x.id !== 'dagger'); return ok[Math.floor(R() * ok.length)].id; };
-  // DP는 다음 재료를 여는 데 먼저 쓰고, 나머지는 찍을 수 있는 것 중 아무거나 찍는다
-  const perks = () => { for (;;) { const mk = L.matSkill(s.known + 1), ok = mk && !L.rankOf(s, mk.id) ? [mk].filter((k) => L.canLearn(s, k)) : L.SKILLS.filter((k) => !k.mats && L.canLearn(s, k)); if (!ok.length) return; L.learn(s, ok[Math.floor(R() * ok.length)].id); t += 5; } };
-  const walk = (to) => { if (near !== to) { near = to; t += to ? 3 : 1; } };
-  L.craft(s, 0, 'long', scores());
-  while (!s.ended && t < 8 * 3600) {
-    const m = L.mods(s.skills), sw = s.hand;
-    const best = L.matOpen(s, s.known + 1) && L.matCost(s.known + 1, m) <= s.gold ? s.known + 1 : sw.mat;
-    if (best > sw.mat) {
-      walk(true); brk[sw.mat] = s.stats.breaks; tierAt[sw.mat] = t; lvAt[sw.mat] = sw.lv;
-      if (!L.hasRoom(s)) { L.swapRack(s, 0); L.melt(s); }
-      L.spend(s, L.matCost(best, m)); L.craft(s, best, shapeFor(), scores()); t += 20; perks(); continue;
-    }
-    const c = L.enhCost(sw, m, false), o = L.enhOdds(sw, m);
-    // 모루까지 걸어가는 값이 있으니 몇 번 두드릴 만큼 모아서 간다. 다음 재료가 더 약해질 만큼은 올리지 않는다
-    const top = Math.min(cap(sw.mat), Math.floor(Math.log(L.attack({ ...sw, mat: sw.mat + 1 }, m) / L.attack(sw, m)) / Math.log(L.UP) + 1e-9));
-    if (sw.lv < L.MAX_LV && sw.lv < top && s.gold >= c * (near ? 1 : 3)) {
-      walk(true); const safe = o.brk >= 0.03 && s.gold >= c * L.safeRate(sw.lv) * 1.5;
-      L.enhance(s, safe, R); t += 1; perks(); continue;
-    }
-    walk(false);
-    const x = L.SHAPE[sw.shape], a = L.attack(sw, m) * L.blowOf(sw, m) * L.hitsOf(sw, m) * (s.first ? m.first : 1), stage = s.stage;
-    t += farm && a * (x.move.sure ? 1 : L.critXOf(m, sw)) < L.hpOf(s.stage) ? L.SHAPE.dagger.move.time * m.time : L.paceOf(sw, m);
-    if (R() < 0.05) continue; // 빗나감
-    if (L.strike(s, R).kill) { at[stage] = t; t += 2.2; }
-    perks();
+// ── 자동 플레이 ── 값에 비해 가장 이득인 것부터 사는 플레이어로 검 하나를 넘어가는 데 걸리는 시간을 어림한다. 버는 속도는 field.js로 잰다. 다음 검까지 PATIENCE초보다 오래 걸리면 환생한다. `rules`를 붙이면 여기서 멈춘다
+const PATIENCE = 600, TRIP = 7, CLICK = 0.8, seen = new Map(); // TRIP: 벌다가 정비 공간에 다녀오는 시간, CLICK: 하나 사는 시간
+function pace(s, b) { const { cols, rows } = L.gridOf(s), q = Math.max(-3, Math.min(8, Math.ceil(Math.log2(b) * 2) / 2)), k = [s.held, q, cols, rows].join(); if (!seen.has(k)) seen.set(k, require('./field.js').rate(s.held, Math.pow(2, q) * 0.999, 20, cols, rows)); return seen.get(k); } // b: 연습용의 체력이 공격력의 몇 배인가
+function income(s) { // 1초에 버는 골드
+  const m = L.modsOf(s), a = L.attack(s), hp = L.farmHp(s.farm.p), [h, n, clean] = pace(s, Math.max(0.125, hp / a)), gold = (h * L.hitGold(s, m) + n * L.killGold(s, m)) / m.time;
+  const chain = clean * L.perk(s, 'combo') * Math.min(L.perk(s, 'cap'), 60) * Math.min(1, n / m.time * L.perk(s, 'time') / 3); return gold * (1 + m.odds * (m.bonus - 1)) * (1 + (L.perk(s, 'odds') + m.flood) * (L.perk(s, 'rich') - 1)) * (1 + chain);
+}
+// DP를 쓰는 순서: 값에 비해 많이 느는 것부터. 숫자는 한 레벨이 성장을 얼마나 앞당기는가를 어림한 것이다
+const WORTH = { gold: Math.log(1 + L.SKILL.gold.per), wide: 0.3, deep: 0.3, speed: 0.05, duel: 0.06, walk: 0.02, loot: 0.12, vein: 0.03, bonus: 0.08, again: 0.05, flood: 0.05, haggle: 0.06, bargain: 0.05, straw: 0.05, seed: 0.03, keep: 0.35 };
+function study(s) {
+  for (;;) {
+    const m = L.modsOf(s), l = L.SKILLS.filter((k) => L.canLearn(s, k)).map((k) => [(k.id.startsWith('power') ? 0.35 * Math.log(1 + k.per / Math.max(50, m.atk)) : WORTH[k.id.replace(/\d$/, '')]) / L.dpCost(k, L.rankOf(s, k.id)), k.id]).sort((a, b) => b[0] - a[0]);
+    if (!l.length) return; L.learn(s, l[0][1]);
   }
-  return { t, at, s, brk, tierAt, lvAt };
 }
-
-const CAPS = [3, 3, 6, 6, 9, 9];
-if (process.argv[2] !== 'rules') for (const [skill, a, z, farm] of [[0.6, 10, 11], [0.6, 7, 7], [0.6, 13, 16], [0.3, 10, 11], [0.85, 10, 11], [0.6, 10, 11, true]]) {
-  const runs = Array.from({ length: 30 }, (_, i) => play(i * 7919 + 13, skill, (t) => CAPS[t] ?? Math.round(a + ((z - a) * Math.min(Math.max(t - 6, 0), 13)) / 13), farm));
-  const med = (f, l = runs) => { const a = l.map(f).filter(Number.isFinite).sort((x, y) => x - y); return a[a.length >> 1]; };
-  const avg = (f) => { const a = runs.map(f).filter(Number.isFinite); return a.reduce((x, y) => x + y, 0) / a.length; };
-  const T = [...Array(19).keys()];
-  console.log(`실력 ${skill}, 목표 강화 +${a}→+${z}${farm ? ', 단검으로 벌기' : ''}: 첫 격파 ${med((r) => r.at[1]).toFixed(0)}초, 완주 ${(med((r) => r.t) / 60).toFixed(0)}분 (${runs.filter((r) => r.s.ended).length}/30), 때린 횟수 ${med((r) => r.s.stats.swings)}, 강화 ${med((r) => r.s.stats.enh)}, 부러짐 ${med((r) => r.s.stats.breaks)}, DP ${med((r) => r.s.stats.dp)}`);
-  console.log('  재료별 걸린 분  :', T.map((i) => (avg((r) => r.tierAt[i] - (r.tierAt[i - 1] || 0)) / 60).toFixed(1)).join(' '));
-  console.log('  재료별 마친 강화:', T.map((i) => avg((r) => r.lvAt[i]).toFixed(0)).join(' '));
-  console.log('  단계별 도달     :', [2, 3, 5, 9, 13, 21, 33, 45, 57].map((n) => n + ':' + (avg((r) => r.at[n]) / 60).toFixed(1) + '분').join(' '));
+// 환생한 뒤 예전 검까지 되찾는 시간(초). 새 DP를 하나도 쓰지 않고, 벌이는 절반이고, 상점과 도전은 건드리지 않는 서툰 사람이다
+function climb(s, slack = 0.5) {
+  let t = 15; while (L.SWORD[L.best(s)].i + 1 < s.rise) {
+    const m = L.modsOf(s), id = L.best(s), lv = L.lvOf(s, id), nx = L.SWORDS[L.SWORD[id].i + 1], cost = L.enhSum(id, lv, L.MAX - lv, m) + L.craftCost(nx.id, m);
+    if (s.gold < cost) { const r = income(s) * slack, w = Math.max(15, (cost - s.gold) / r); s.gold += w * r; t += w + TRIP; }
+    L.enhance(s, id, L.MAX - lv); L.craft(s, nx.id); t += 2.5;
+  } return t;
 }
+function play(log) {
+  const s = L.fresh(), copy = () => ({ ...s, swords: { ...s.swords }, farm: { ...s.farm }, shop: { ...s.shop }, skills: { ...s.skills }, slot: { ...s.slot }, combo: { n: 0, left: 0 }, stats: { ...s.stats } }); let t = 15, born = 0, last = 0, row = [], away = false, quick = [], climbed = 0;
+  const life = () => { log(`${s.births + 1}번째 생 ${((t - born) / 60).toFixed(0)}분, DP +${L.pending(s)}, 도전 ${s.stage}, 검 ${L.SWORD[L.best(s)].i + 1}자루 +${L.lvOf(s, L.best(s))}: ${row.join(' ')} | 1분마다 DP ${quick.join(' ')}`); row = []; quick = []; };
+  const end = () => { life(); log(`태양까지 ${(t / 3600).toFixed(1)}시간`); return s; };
+  while (t < 60 * 3600) {
+    const top0 = L.best(s), full = L.SWORDS[L.SWORD[top0].i + 1], ripe = full && L.enhSum(top0, L.lvOf(s, top0), L.toMax(L.lvOf(s, top0)), L.modsOf(s)) + L.craftCost(full.id, L.modsOf(s)) <= s.gold; // ripe: 다음 검을 바로 만들 수 있으면 도전보다 먼저 만든다
+    while (quick.length < Math.min(12, Math.floor((t - born) / 120))) quick.push((L.pending(s) / ((t - born) / 60)).toFixed(0));
+    if (!ripe && L.duelRatio(s) * 0.95 >= 1) { t += away ? 3 : 14; away = true; if (s.stage === L.GOAL) return end(); s.stage++; continue; }
+    // 목표는 다음 검이다. 그 전에 본전을 뽑고도 남는 것(강화, 상점, 도전을 넘을 만큼의 강화와 그 뒤의 재질)이 있으면 먼저 산다
+    away = false; const r = income(s), id = L.best(s), nx = L.SWORDS[L.SWORD[id].i + 1], rest = (s) => { const lv = L.lvOf(s, id), m = L.modsOf(s); return (nx ? L.craftCost(nx.id, m) : 0) + (lv < 10 ? L.enhSum(id, lv, 10 - lv, m) : 0); };
+    let top = { time: rest(s) / r, cost: rest(s), f: (c) => { const lv = L.lvOf(c, id); if (lv < 10) L.enhance(c, id, 10 - lv); if (nx) L.craft(c, nx.id); }, clicks: 3 };
+    const add = (f, clicks) => { const c = copy(); c.gold = L.CAP; c.spent = 0; f(c); if (!c.spent) return; const time = c.spent / r + rest(c) / income(c) + (clicks + 3) * CLICK; if (time < top.time) top = { time, cost: c.spent, f, clicks }; };
+    for (const n of [1, L.toMax(L.lvOf(s, id))]) add((c) => L.enhance(c, id, n), 1);
+    for (const { id } of L.WARES) add((c) => L.buy(c, id), 1); for (const n of [2, 3, 4]) add((c) => { for (let k = 0; k < n; k++) L.buy(c, 'grade'); }, n); add((c) => { while (L.farmHp(c.farm.p + 1) < L.attack(c) && L.buy(c, 'grade')); }, 5);
+    for (const n of [2, 4]) add((c) => { let k = 0; while (L.duelRatio(c) < 1.05 && k++ < 60) if (!L.enhance(c, id)) return; c.stage++; for (let k = 0; k < n; k++) L.buy(c, 'grade'); }, 6);
+    if (L.canRebirth(s) && (top.time - s.gold / r) > PATIENCE && (top.cost - s.gold) / r > 60) { life(); L.rebirth(s); const slow = climb(copy()) / 60; log(`  예전 검까지 서툴게 ${slow.toFixed(1)}분`); assert(slow <= 3); study(s); climbed = 0; if (process.argv[2] === 'dp') log(JSON.stringify(s.skills) + ' 남은 DP ' + s.dp + ' 공격력 ' + L.fmt(L.attack(s))); s.held = L.best(s); born = last = t; continue; }
+    const w = (top.cost - s.gold) / r, wait = w > 0 ? Math.max(5, w) : 0, was = s.held, st = s.stage; t += CLICK * top.clicks + (wait ? wait + TRIP : 0); s.gold += wait * r; s.spent = 0; top.f(s); if (s.stage > L.GOAL) return end(); if (s.stage > st) t += 14; if (s.held !== was && !climbed && L.SWORD[s.held].i + 1 >= s.rise && s.rise) { climbed = 1; log(`  예전 검까지 ${((t - born) / 60).toFixed(1)}분 (골드 x${L.fmt(L.riseOf(s))})`); } if (s.held !== was) { row.push(((t - last) / 60).toFixed(1)); last = t; }
+  }
+  life(); return s;
+}
+if (process.argv[2] !== 'rules') { const s = play(console.log); console.log(`마친 상태: ${L.farmName(s.farm.p)}, 상점 ${JSON.stringify(s.shop)}`); }
 console.log('규칙 검사 통과');
