@@ -81,7 +81,7 @@
   Object.assign(POSE, {
     aim: pose([0.44, -0.2, -0.62], [-0.2, 0.09, -0.98], [0, -1, -0.09]), thrust: pose([0.2, -0.2, -0.92], [-0.17, 0.16, -1], [0, -1, -0.16]), thrustIn: pose([0.17, -0.17, -1.08], [-0.15, 0.13, -1], [0, -1, -0.13]),
     cocked: pose([0.44, 0.06, -0.62], [0.3, 0.86, 0.42], [-0.6, 0.3, -0.74]), flung: pose([0.06, -0.12, -1.12], [-0.12, 0.05, -1], [0, -1, -0.05]), // 던지기
-    high: pose([0.17, 0.05, -0.98], [0.02, 1, -0.06], [-0.9, 0, -0.4]), point: pose([0.24, -0.16, -0.98], [-0.1, 0.52, -0.86], [0, -0.86, -0.52]), offRight: pose([0.95, -0.36, -0.7], [0.9, 0.3, -0.2], [0, 0.3, -0.9]), // 하늘로 든다, 하늘을 가리킨다, 화면 오른쪽 밖
+    sky: pose([0.13, 0.2, -1.02], [-0.02, 1, -0.1], [-0.9, 0, -0.4]), high: pose([0.17, 0.05, -0.98], [0.02, 1, -0.06], [-0.9, 0, -0.4]), point: pose([0.24, -0.16, -0.98], [-0.1, 0.52, -0.86], [0, -0.86, -0.52]), offRight: pose([0.95, -0.36, -0.7], [0.9, 0.3, -0.2], [0, 0.3, -0.9]), // 하늘로 든다, 하늘을 가리킨다, 화면 오른쪽 밖
   });
   const toward = (b, k) => { hand.position.lerp(b.p, k); hand.quaternion.slerp(b.q, k); };
   let chain = 0; // 이어서 때리는 중이면 1: 거둘 때 쉬는 자세가 아니라 다음 칼을 시작할 자세로 간다
@@ -107,11 +107,16 @@
     jab(t, { time, hit }) { if (t < hit - 0.04) return mix(from, POSE.aim, smooth(part(t, 0, hit - 0.05))); if (t < hit + 0.07) return mix(POSE.aim, POSE.thrust, ease((t - hit + 0.04) / 0.07)); mix(POSE.thrust, POSE.thrust, 1); recover(part(t, hit + 0.07, time), 0.05, TOP.flat); }, // 짧게 찌른다. 이어서 때리면 옆으로 벨 자세로 간다
     saw(t, { time, hit, step, count }) { if (t < hit - 0.06) return mix(from, POSE.aim, smooth(part(t, 0, hit - 0.07))); const end = hit + (count - 1) * step + 0.05; mix(POSE.aim, POSE.thrustIn, ease((t - hit + 0.06) / 0.07)); if (t < end) hand.position.z += 0.17 * Math.sin(((t - hit) / step) * Math.PI) ** 2; else recover(part(t, end, time), 0.05); }, // 박아 넣고 밀고 당긴다. 끝까지 밀어 넣는 순간마다 맞는다
     throw(t, { time, hit }) { if (t < hit - 0.07) return mix(from, POSE.cocked, smooth(part(t, 0, hit - 0.08))); if (t < hit + 0.12) return mix(POSE.cocked, POSE.flung, ease((t - hit + 0.07) / 0.1)); if (hit_().gone && t > hit + 0.2) { hit_().gone = false; if (sword) sword.visible = true; } mix(POSE.away, POSE.rest, smooth(part(t, hit + 0.2, Math.min(time, hit + 0.55)))); }, // 던지고 새 검을 꺼내 든다
-    raise(t, { time, hit }) { if (t < hit) return mix(from, POSE.high, smooth(part(t, 0, 0.2))); mix(POSE.high, POSE.thrust, ease((t - hit) / 0.1)); if (t > hit + 0.24) recover(part(t, hit + 0.24, time), 0.05); }, // 하늘로 들었다가 앞으로 뻗는다
+    raise(t, { time, hit }) { if (t < hit) { mix(from, POSE.high, smooth(part(t, 0, Math.max(0.2, hit * 0.6)))); hand.position.x += Math.sin(t * 52) * 0.004 * part(t, hit * 0.6, hit); return; } mix(POSE.high, POSE.thrust, ease((t - hit) / 0.1)); if (t > hit + 0.24) recover(part(t, hit + 0.24, time), 0.05); }, // 하늘로 들었다가 앞으로 뻗는다
     point(t, { time, hit }) { mix(from, POSE.point, ease(t / 0.2)); if (t > hit) { hand.position.y -= 0.12 * ease((t - hit) / 0.12); if (t > hit + 0.3) recover(part(t, hit + 0.3, time), 0.05); } }, // 가리킨다
     cast(t, { time, hit }) { mix(from, POSE.high, ease(t / Math.max(0.1, hit - 0.06))); if (t > hit - 0.04) mix(POSE.high, POSE.flung, ease((t - hit + 0.04) / 0.12)); const end = time - 0.24; if (t > end) recover(part(t, end, time), 0.05); }, // 비수를 풀어 놓고 가리키고 있는다
-    trace(t, { time, hit }) { const n = [['fall', 0.13, 0.12], ['back', 0.27, 0.12], ['fall', hit - 0.04, 0.12]]; flow(t, time, n, { stay: 0.1 }); }, // 별자리를 긋는다
+    trace(t, { time, hit }) { const e = hit - 0.18, n = [['fall', e * 0.28, 0.2], ['back', e * 0.62, 0.2], ['fall', e, 0.22]]; flow(t, time, n, { stay: 0.3 }); }, // 별자리를 긋는다
     rend(t, { time, hit, step }) { const at = hit - 0.16; if (t < at + 0.12) return flow(t, 9, [['fall', at, 0.18]], { stay: 1 }); const end = hit + step * 4; mix({ p: LOWP, q: LOWQ }, POSE.point, smooth(part(t, at + 0.12, at + 0.32))); hand.position.x += Math.sin(t * 46) * 0.004; if (t > end) recover(part(t, end, time), 0.05); }, // 긋고, 열린 틈을 겨누고 버틴다
+    hook(t, { time, hit }) { flow(t, time, [['flatBack', 0.15, 0.18], ['flat', hit, 0.22]]); }, // 갈고리를 걸듯 밖으로 휘둘렀다가 되돌아 벤다
+    fan(t, { time, hit }) { flow(t, time, [['rise', 0.24, 0.22], ['flatBack', hit, 0.2]]); }, // 아래에서 위로 부친 뒤 되받아 부친다
+    gather(t, { time, hit }) { flow(t, time, [['flat', hit, 0.3]]); if (t < hit - 0.15) hand.position.x += Math.sin(t * 58) * 0.004 * part(t, 0.15, hit - 0.15); }, // 칼을 젖혀 들고 조각이 모이기를 기다린다
+    // 하늘 높이 치켜든다: 아래에서 천천히 끝까지 올려 버티다가 땅까지 내리친다
+    call(t, { time, hit }) { const go = hit - 0.17; if (t < go) { mix(from, POSE.sky, smooth(part(t, 0, go * 0.62))); const hold = part(t, go * 0.62, go); hand.position.y += 0.05 * hold; hand.position.x += Math.sin(t * 57) * 0.004 * hold; return; } if (t < go + 0.06) return mix(POSE.sky, TOP.down, part(t, go, go + 0.06)); sweep('down', Math.pow(part(t, go + 0.06, go + 0.2), 1.5)); const up = hit + (time - hit) * 0.55; if (t > up) recover(part(t, up, time), 0.05); },
     // 연속 베기: 눈 깜짝할 새 좌우로 번갈아 긋고, 칼을 멈춘 채 기다렸다가 거둔다
     saber(t, { time, hit, count: hits, step }) {
       if (t < 0.06) return mix(from, POSE.raise, ease(t / 0.06));
@@ -212,14 +217,14 @@
     const id = S.held, m = L.modsOf(S), mv = moveOf(id), plan = strikes.PLAN[id], again = stroke.id === id, turn = mv.turns && again && time - stroke.t < 1.2 ? 1 - stroke.turn : 0, style = plan.moves ? plan.moves[turn] : plan.move, color = Sword.glowColor(L.lvOf(S, id)) || plan.hue || Forms.LOOKS[Sword.FORM[id].look]?.glow || '#fff3d0';
     queued = false; grab(); setAct('swing'); if (mv.turns) { mv.area = mv.areas[turn]; mv.count = 1; }
     // turn: 번갈아 하는 공격의 몇 번째 차례인가, on: [초, 할 일]들, at: 휘두른 자리, back: 이어서 때려 반대쪽으로 벨 차례, open: 아직 닿지 않은 것의 수, nth: 도전용에 몇 번 맞혔는가, look: 칼이 닿을 때의 시선(이걸로 어디가 썰릴지 정한다)
-    hit = { was: 0, id, style, turn, plan, mv, beats: mv.count, k: m.time, color, sound: plan.sound || id, on: [], at: { ...player.P }, blow: L.swing(S), root: plan.move === 'saber', born: time, back: !mv.turns && OFTEN[plan.move] && again && time - stroke.t < 0.3 && !stroke.back, open: 0, nth: 0, touched: false, lock: null, look: gaze() };
+    hit = { was: 0, id, style, turn, plan, mv, beats: mv.count, k: m.time, color, sound: plan.sound || id, on: [], at: { ...player.P }, blow: L.swing(S), root: plan.move === 'saber', born: time, back: !mv.turns && OFTEN[plan.move] && again && time - stroke.t < 0.3 && !stroke.back, seen: 0, open: 0, nth: 0, touched: false, lock: null, look: gaze() };
     if (hit.root) player.stop();
     if (hit.root) saberCut(hit); else plan.run(hit);
     hit.on.sort((a, b) => a[0] - b[0]); blows.push(hit);
   }
   const OFTEN = { slash: 1, wide: 1, jab: 1, cross: 1 }; // 이어서 때리면 좌우나 위아래로 오가는 동작
   // 칼이 지나간 자취. 날의 끝과 그 아래 한 점의 자리를 적는다. 0은 오른손, 1은 쌍검의 왼손
-  const SWEEPS = new Set(['slash', 'wide', 'wides', 'chop', 'cross', 'scoop', 'spin', 'mill', 'saber', 'slam', 'trace', 'rend']), trails = [fx.trail(), fx.trail()], tips = {}, tipA = new T.Vector3(), tipB = new T.Vector3();
+  const SWEEPS = new Set(['slash', 'wide', 'wides', 'chop', 'cross', 'scoop', 'spin', 'mill', 'saber', 'slam', 'trace', 'rend', 'hook', 'fan', 'gather', 'call']), trails = [fx.trail(), fx.trail()], tips = {}, tipA = new T.Vector3(), tipB = new T.Vector3();
   for (const { mesh } of trails) { mesh.onBeforeRender = (r) => r.getContext().depthRange(0, 0.05); mesh.onAfterRender = back; }
   function tipOf(id) { // 칼날에서 가장 높은 점과, 거기서 칼날 길이의 8할을 내려온 가운데 점
     if (tips[id]) return tips[id]; const a = Sword.bladeOf(id).attributes.position, b = new T.Vector3(), v = new T.Vector3(); let low = Infinity; b.y = -Infinity; for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); low = Math.min(low, v.y); if (v.y > b.y) b.copy(v); }
@@ -233,7 +238,7 @@
   const gaze = () => Crowd.gaze(player.P, player.EYE);
   function playSwing(dt) {
     const h = hit, t = progress(h), u = Math.min(t, h.mv.time); chain += ((OFTEN[h.style] && (down || auto || queued) ? 1 : 0) - chain) * (1 - Math.exp(-dt * 20));
-    if (!h.lock && h.was <= h.mv.hit + (h.beats - 1) * (h.mv.step || 0)) h.look = gaze(); // 마지막 타가 닿을 때까지 시선을 따른다. 뒤늦게 닿는 것은 그때 겨눈 높이를 쓴다
+    if (!h.lock && h.seen <= h.mv.hit + (h.beats - 1) * (h.mv.step || 0)) h.look = gaze(); h.seen = t; // 마지막 타가 닿을 때까지 시선을 따른다. 뒤늦게 닿는 것은 그때 겨눈 높이를 쓴다
     // 한 프레임에 칼이 크게 움직이므로 그 사이를 잘게 나눠 자취를 남긴다
     if (SWEEPS.has(h.style) && sword?.visible) { const n = Math.min(14, Math.ceil((u - h.was) / 0.007)); for (let i = 1; i <= n; i++) { const w = h.was + ((u - h.was) * i) / n, ago = ((n - i) / n) * dt; if (twin) { cutting = false; MOVE[h.style](Math.max(0, w - h.mv.step), h.mv, h.back); mirror(); trace(1, left, h.color, ago); } cutting = false; MOVE[h.style](w, h.mv, h.back); trace(0, hand, h.color, ago); } h.was = u; }
     if (twin) { MOVE[h.style](Math.max(0, u - h.mv.step), h.mv, h.back); mirror(); } MOVE[h.style](u, h.mv, h.back); while (h.on.length && t >= h.on[0][0]) h.on.shift()[1]();
@@ -251,8 +256,8 @@
   // 연속 베기의 검흔: 처음 그을 때 범위 안에 있던 것들에 먼저 남고, 데미지는 나중에 하나씩 연달아 들어간다. 여럿이면 모두를 지나는 긴 검흔이 남는다
   const scarAngle = (i, tilt = CUT) => (i % 2 ? Math.PI - tilt : tilt) + [0, -0.35, 0.3][(i >> 1) % 3] * (i % 2 ? -1 : 1) * (tilt / CUT);
   const faceOf = (x, z) => Math.atan2(player.P.x - x, player.P.z - z), front3 = (x, y, z, face, u = 0) => new T.Vector3(x + Math.sin(face) * 0.3 + Math.cos(face) * u, y, z + Math.cos(face) * 0.3 - Math.sin(face) * u); // 벤 사람 쪽 겉면의 한 점. u: 오른쪽으로
-  // x, z에 선 것의 어디가 맞았는가. at: 던진 것이 박힌 자리. 없으면 시선이 닿은 곳이다. 등 뒤에서 본 자리는 좌우가 뒤집힌다
-  function spotOn(h, x, z, size, at) { const face = faceOf(x, z), s = Crowd.aimAt(h.look, x, z, size); if (at) return { ...s, y: at.y, u: Math.max(-0.4, Math.min(0.4, (at.x - x) * Math.cos(face) - (at.z - z) * Math.sin(face))), direct: true }; s.u *= Math.cos(h.look.yaw - face); return s; }
+  // x, z에 선 것의 어디가 맞았는가. at: 던진 것이 박힌 자리, 또는 그것을 지나간 높이와 기울기를 돌려주는 함수. 없으면 시선이 닿은 곳이다. 등 뒤에서 본 자리는 좌우가 뒤집힌다
+  function spotOn(h, x, z, size, at) { const face = faceOf(x, z), s = Crowd.aimAt(h.look, x, z, size); if (typeof at === 'function') { const p = at(x, z, size); return { ...s, u: 0, a: p.a, y: Math.min(1.85 * size, Math.max(0.3 * size, p.y)), direct: true, ride: true }; } if (at) return { ...s, y: at.y, u: Math.max(-0.4, Math.min(0.4, (at.x - x) * Math.cos(face) - (at.z - z) * Math.sin(face))), direct: true }; s.u *= Math.cos(h.look.yaw - face); return s; }
   function scar(i, color) {
     if (!hit.lock) { const t = strikes.targets(hit.mv.area); hit.lock = t; hit.look = gaze(); const l = [...(t.foe ? [{ x: 0, z: 0 }] : []), ...t.farm], P = player.P, c = Math.cos(P.yaw), s = Math.sin(P.yaw);
       if (l.length < 2) t.marks = l.map((d) => { const face = faceOf(d.x, d.z); const s = spotOn(hit, d.x, d.z, d.x || d.z ? crowd.size : dummy.size); return { at: front3(d.x, s.y, d.z, face, s.u), face }; });
@@ -293,14 +298,14 @@
   let healT = -9, soundT = -9, stale = false; // stale: 이번 프레임이 끝날 때 화면의 숫자를 고친다. 한 번에 수십 타가 들어가도 한 번만 한다
 
   // 한 타가 들어간다. i: hits의 몇 번째 데미지인가, farm: 맞은 연습용들, foe: 도전용도 맞았는가
-  // o.cut: 썰리는 모양, o.way: 베는 쪽, o.light: 잇달아 들어가는 가벼운 타, o.raw: 정해진 데미지, o.alone: 도전용에게 따로 치는 타, o.up: 차례로 베는 것 가운데 몇째인가(소리가 점점 높아진다), o.spot: 숫자를 띄울 자리(옆으로, 높이), o.at: 던진 것이 박힌 자리
+  // o.cut: 썰리는 모양, o.way: 베는 쪽, o.light: 잇달아 들어가는 가벼운 타, o.raw: 정해진 데미지, o.alone: 도전용에게 따로 치는 타, o.up: 차례로 베는 것 가운데 몇째인가(소리가 점점 높아진다), o.spot: 숫자를 띄울 자리(옆으로, 높이), o.at: 던진 것이 박힌 자리나 지나간 높이, o.apart: 저마다 따로 터지는가
   function deal(h, i, { farm, foe }, o = {}) {
     if (o.alone) { h.blow = L.echo(h.blow); h.on = []; h.open = 0; h.touched = false; h.nth = 0; blows.push(h); }
     const got = farm; if (farm.some((d) => d.npc)) { farm = farm.filter((d) => !d.npc); got.forEach((d) => d.npc && poke(h, d, o)); }
     const r = L.land(S, h.blow, i, farm, foe && foeUp(), Math.random, o.raw), n = farm.length, way = o.way || (h.back ? -1 : 1), cutAs = o.cut || h.plan.cut || (way < 0 ? 'back' : 'slash'), weigh = (h.plan.weigh || 1) * (o.light ? 0.5 : 1), hue = crowd.kind.chip, power = (dmg, hp) => Math.min(1, Math.max(0, 1 + Math.log2(dmg / hp) / 4)); // power: 0 약함 ~ 1 한 방
     let top = 0, luck = 0, rain = 0; const dead = []; const few = (o.light ? 0.6 : 1) / Math.sqrt(1 + n / 3), P = player.P, nth = h.nth;
     r.hits.forEach(({ dmg, kill, gold, bonus, rich }, j) => {
-      const d = farm[j], face = faceOf(d.x, d.z), spot = o.spot || ((u, y) => beside(d.x, d.z, face, u, y)), k = power(dmg, d.max), hurt = spotOn(h, d.x, d.z, crowd.size, o.at), at = front3(d.x, hurt.direct ? hurt.y : 1.3, d.z, face, hurt.u); top = Math.max(top, k); fx.setFace(face);
+      const d = farm[j], face = faceOf(d.x, d.z), spot = o.spot || ((u, y) => beside(d.x, d.z, face, u, y)), k = power(dmg, d.max), hurt = spotOn(h, d.x, d.z, crowd.size, o.at), at = front3(d.x, (hurt.direct ? hurt.y : 1.3) + (d.y || 0), d.z, face, hurt.u); top = Math.max(top, k); fx.setFace(face);
       if (j < SHOW_MAX || bonus > 1 || rich > 1) {
         const y = 1.7 + ((i + nth) % 3) * 0.28 + Math.random() * 0.12;
         if (j < SHOW_MAX) ui.number(L.fmt(dmg), '', n > 5 || o.light ? 'small' : '', spot(-0.34, y));
@@ -311,12 +316,12 @@
       if (h.style === 'saber' && j < 3) fx.sparks(at, 12, '#fff1c4', 4.2);
       if (kill) dead.push(d); else crowd.knock(d, face, way, o.light ? k * 0.3 : k);
     });
-    const cuts = dead.length, legs = o.leg ? dead.filter((d) => !o.leg.direct(d)) : [], main = legs.length ? dead.filter((d) => !legs.includes(d)) : dead; if (legs.length) crowd.topple(legs, o.leg.from, P); if (main.length) for (const { d, face, path, a, y, u } of crowd.fell(main, cutAs, way, P, !!o.cut && o.cut !== h.plan.cut, (d) => spotOn(h, d.x, d.z, crowd.size, o.at))) if (path) { if (h.style !== 'saber') fx.sweep(path, way); } else fx.cutLine(front3(d.x, y, d.z, face, u), a, 0.32, face); // 한 번에 여럿을 베면 모두를 지나는 한 줄이 남는다. 연속 베기는 먼저 그은 검흔이 그 줄이다
+    const cuts = dead.length, legs = o.leg ? dead.filter((d) => !o.leg.direct(d)) : [], main = legs.length ? dead.filter((d) => !legs.includes(d)) : dead; if (legs.length) crowd.topple(legs, o.leg.from, P); if (main.length) for (const { d, face, path, a, y, u } of crowd.fell(main, cutAs, way, P, o.apart ?? (!!o.cut && o.cut !== h.plan.cut), (d) => spotOn(h, d.x, d.z, crowd.size, o.at))) if (path) { if (h.style !== 'saber') fx.sweep(path, way); } else fx.cutLine(front3(d.x, y, d.z, face, u), a, 0.32, face); // 한 번에 여럿을 베면 모두를 지나는 한 줄이 남는다. 연속 베기는 먼저 그은 검흔이 그 줄이다
     if (n) {
       if (!o.light || time - soundT > 0.05) { soundT = time; Snd.jingle(Math.min(20, rain)); Snd.hit(top * (o.light ? 0.5 : 1), crowd.kind.metal && !o.light); } if (cuts) { crowd.walls(); Snd.slice(o.light ? 1 : cuts, o.up); } if (luck) Snd.crit();
-      fx.shake((0.1 + 0.22 * top) * weigh + (luck ? 0.18 : 0) + (o.light ? 0 : Math.min(0.2, cuts * 0.04)));
+      if (!o.still || luck) fx.shake((0.1 + 0.22 * top) * weigh + (luck ? 0.18 : 0) + (o.light ? 0 : Math.min(0.2, cuts * 0.04)));
     }
-    if (h.mv.count === 1 && !r.foe && n && o.up === undefined) { slow = 0.05; slowT = (weigh > 1.4 || h.style === 'thrust' ? 0.07 : 0.02 + 0.03 * top) * Math.min(1, (h.mv.time * h.k) / 0.5); } // 한 타짜리는 맞는 순간 잠깐 멈칫한다
+    if (h.mv.count === 1 && !r.foe && n && o.up === undefined && !o.flow) { slow = 0.05; slowT = (weigh > 1.4 || h.style === 'thrust' ? 0.07 : 0.02 + 0.03 * top) * Math.min(1, (h.mv.time * h.k) / 0.5); } // 한 타짜리는 맞는 순간 잠깐 멈칫한다
     if (r.foe) { h.touched = true; h.nth++; strikeFoe(h, r.foe, way, weigh, o.leg && !o.leg.direct({ x: 0, z: 0 }) ? 'leg' : cutAs, o); }
     stale = true; return got === farm ? r : { ...r, hits: got.map((d) => (d.npc ? NOTHING : r.hits[farm.indexOf(d)])) };
   }
@@ -348,8 +353,8 @@
     ui.number(L.fmt(r.dmg), '', o.light ? 'small' : 'big', beside(0, 0, face, h.mv.count > 1 ? (i % 2 ? 0.44 : -0.44) + (Math.random() - 0.5) * 0.2 : (Math.random() - 0.5) * 0.4, (1.55 + (i % 3) * 0.28) * sc));
     ui.hpHit(r.sum, r.hp, r.before); world.measure(ratio, r.kill ? 1.1 : 0.5, i > 0);
     fx.chip(at, Math.round((8 + 22 * k) * (o.light ? 0.4 : 1)), dummy.chip, 1.4 + 1.6 * k, { x: -0.8 * way, y: 0.3 }); if (dummy.metal) fx.sparks(at, o.light ? 5 : 16, '#ffd08a', 3.4);
-    fx.shake((0.14 + 0.3 * k) * weigh); if (!o.light || time - soundT > 0.05) { soundT = time; Snd.hit(k * (o.light ? 0.5 : 1), dummy.metal && !o.light); }
-    if (r.kill) { Snd.shing(); return cutDown(r, face, cutAs, spot.y / sc, spot.u / sc); }
+    fx.shake((0.14 + 0.3 * k) * weigh * (o.still ? 0.35 : 1)); if (!o.light || time - soundT > 0.05) { soundT = time; Snd.hit(k * (o.light ? 0.5 : 1), dummy.metal && !o.light); }
+    if (r.kill) { Snd.shing(); return cutDown(r, face, cutAs, spot.y / sc, spot.u / sc, spot.a); }
     wob.vz += (2.2 + 5 * k) * way * (o.light ? 0.4 : 1); wob.vx -= (1.6 + 3 * k) * (o.light ? 0.4 : 1);
   }
   // 한 번 공격으로 썰지 못했으면 전부 회복한다
@@ -363,11 +368,11 @@
   const HUSH = 0.5, HUSH_PACE = 0.3, HUSH_OUT = 0.15;
   let split = -1;
   const splitPace = () => (split < 0 ? 1 : split < HUSH ? HUSH_PACE : HUSH_PACE + (1 - HUSH_PACE) * smooth(Math.min(1, (split - HUSH) / HUSH_OUT)));
-  // 하나만 선 허수아비를 자른다. spot: 선 자리와 그 허수아비가 보는 쪽, face: 벤 사람이 있는 쪽, y0와 u: 겨눈 높이와 옆으로 벗어난 만큼, n: 가르는 면의 수
-  function sunder(d, { x, z, yaw }, face, id, y0, u, n) {
+  // 하나만 선 허수아비를 자른다. spot: 선 자리와 그 허수아비가 보는 쪽, face: 벤 사람이 있는 쪽, y0와 u: 겨눈 높이와 옆으로 벗어난 만큼, n: 가르는 면의 수, tilt: 날아온 검기가 기운 만큼
+  function sunder(d, { x, z, yaw }, face, id, y0, u, n, tilt) {
     const sc = d.size, rel = face - yaw, planes = [], own = [], heap = new T.Group(); heap.position.set(x, 0, z); heap.rotation.y = face; scene.add(heap);
     Crowd.CUTS[id].slice(0, id === 'cross' ? Math.max(2, n) : n).forEach(([a, low], i) => {
-      const leg = id === 'leg', y = leg ? Crowd.LEG : y0 - low, c = Crowd.through(a, u, y), p = leg ? { n: UP.clone(), d: y } : Crowd.planeOf(c); own.push(p.n); planes.push({ n: p.n.clone().applyAxisAngle(UP, rel), d: p.d });
+      const leg = id === 'leg', y = leg ? Crowd.LEG : y0 - low, c = Crowd.through(i ? a : tilt ?? a, u, y), p = leg ? { n: UP.clone(), d: y } : Crowd.planeOf(c); own.push(p.n); planes.push({ n: p.n.clone().applyAxisAngle(UP, rel), d: p.d });
       after(i * 0.07, () => { fx.cutLine(new T.Vector3(leg ? 0 : u * sc, y * sc, 0.42).applyAxisAngle(UP, face).add(heap.position), leg ? 0 : c[0], 0.5, face); if (i) Snd.swing(); });
     });
     pieces.push(...Dummy.slice(d, planes).map((p) => {
@@ -376,8 +381,8 @@
     }));
     scene.remove(d.root); Dummy.dispose(d.root);
   }
-  function cutDown(r, face, id, y, u) {
-    dummy.root.quaternion.identity(); dummy.root.position.set(0, 0, 0); sunder(dummy, { x: 0, z: 0, yaw: 0 }, face, id, y, u, 1);
+  function cutDown(r, face, id, y, u, tilt) {
+    dummy.root.quaternion.identity(); dummy.root.position.set(0, 0, 0); sunder(dummy, { x: 0, z: 0, yaw: 0 }, face, id, y, u, 1, tilt);
     const chipCol = dummy.chip, metal = dummy.metal; dummy = null; world.tie(false);
     Snd.kill(); split = 0; slow = 1; slowT = 0; fx.shake(0.55);
     ui.call('썰었다!', r.dp ? `환생하면 DP +${L.fmt(r.dp)}` : '', 2000); refresh();
@@ -440,7 +445,7 @@
   }
   // 모바일 내비게이션 바: 모루, 상점, 연습, 도전, 슬롯머신, 스킬트리
   function go(where) {
-    if (craft) return; if (ui.isOpen()) { if (!ui.treeOpen()) return; ui.escape(); if (where === 'skill') return; }
+    if (craft) return; if (ui.isOpen()) { const leaf = ui.leafOpen(); if (!leaf) return; ui.escape(); if (where === leaf) return; } // 검 목록이나 스킬트리가 열려 있으면 그것을 닫고 바로 넘어간다
     if (where === 'skill') return skills();
     if (where === 'list') { Snd.click(); freeMouse(); return ui.bag(() => {}); }
     if (tied()) return after(0.05, () => go(where));
@@ -678,7 +683,7 @@
     Sword.auraTime.value = time;
     ui.tickGold(real);
 
-    showGrab(); ui.tick({ aim, auto, bench, place: ui.treeOpen() ? 'skill' : bench || spot, craft: !!craft, combo: S.combo, inspect: act === 'inspect', attack: act === 'swing', way: pinSide() });
+    showGrab(); ui.tick({ aim, auto, bench, place: ui.leafOpen() || bench || spot, craft: !!craft, combo: S.combo, inspect: act === 'inspect', attack: act === 'swing', way: pinSide() });
     const k = 1 - Math.exp(-real * 6.5); let far = 0;
     for (const key in want) { const d = want[key] - ins[key]; far += Math.abs(d); ins[key] += Math.abs(d) < 0.3 ? d : d * k; }
     if (far > 0.001) world.frame(ins);

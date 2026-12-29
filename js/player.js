@@ -53,7 +53,7 @@ window.Player = (function () {
     function place(to) { Object.assign(P, { y: 0, vx: 0, vy: 0, vz: 0, ground: true, ...to }); }
     // 걷지 않고 그만큼 미끄러진다. 허수아비는 뚫고 지나가고, 물건과 마당 끝에서는 막힌다. 실제로 간 거리를 돌려준다
     function slide(dx, dz) { const x = P.x, z = P.z, keep = crowd.splice(0); P.x += dx; P.z += dz; collide(); crowd.push(...keep); return Math.max(0, ((P.x - x) * dx + (P.z - z) * dz) / (Math.hypot(dx, dz) || 1)); }
-    function warp(x, z) { Object.assign(P, { x, z, y: 0, vx: 0, vy: 0, vz: 0, ground: true }); collide(); } // 순간이동
+    function warp(x, z, y = 0) { Object.assign(P, { x, z, y, vx: 0, vy: 0, vz: 0, ground: y <= 0 }); collide(); } // 순간이동. y: 나타나는 높이. 공중이면 거기서 떨어진다
     const stop = () => { P.vx = P.vy = P.vz = 0; }; // 공중이면 그 자리에 뜬 채로 멈춘다
     function look(dx, dy) { P.yaw = turn(P.yaw - dx); P.pitch = Math.max(-1.45, Math.min(1.45, P.pitch - dy)); }
 

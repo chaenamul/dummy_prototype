@@ -60,7 +60,7 @@ window.World = (function () {
       side: T.BackSide, depthWrite: false, fog: false, uniforms: u,
       vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
       fragmentShader: `
-        varying vec3 d; uniform vec3 top, hor, sun, ground; uniform float star, t, dim;
+        varying vec3 d; uniform vec3 top, hor, sun, ground; uniform vec3 omen; uniform float star, t, dim, om;
         float h31(vec3 p){ p = fract(p*vec3(.1031,.11369,.13787)); p += dot(p,p.yzx+19.19); return fract((p.x+p.y)*p.z); }
         void main(){
           vec3 n = normalize(d);
@@ -68,6 +68,7 @@ window.World = (function () {
           vec3 c = mix(hor, top, pow(y, .5));
           float g = max(dot(n, normalize(vec3(-.35,.16,-1.))), 0.);
           c += sun * (pow(g, 10.)*.14 + pow(g, 90.)*.3);
+          c = mix(c, omen*(.35 + .9*pow(1.-y, 2.2)) + omen*dot(c, vec3(.3,.4,.2))*.35, om);
           if (star > 0.) {
             vec3 q = n*150., id = floor(q); float r = h31(id);
             float s = smoothstep(.42, .05, length(fract(q)-.5)) * step(.988, r);
@@ -229,7 +230,7 @@ window.World = (function () {
     const now = timeAt(0), goal = timeAt(0);
     scene.fog = new T.Fog(now.hor.clone(), 16, 100);
 
-    const u = { top: { value: now.top }, hor: { value: now.hor }, sun: { value: now.sun }, ground: { value: new T.Color('#a98149') }, star: { value: 0 }, dim: { value: 0 }, t: { value: 0 } };
+    const u = { top: { value: now.top }, hor: { value: now.hor }, sun: { value: now.sun }, ground: { value: new T.Color('#a98149') }, star: { value: 0 }, dim: { value: 0 }, t: { value: 0 }, omen: { value: new T.Color() }, om: { value: 0 } };
     const sky = new T.Mesh(new T.SphereGeometry(300, 32, 20), skyMaterial(u));
     sky.renderOrder = 6; sky.frustumCulled = false; // 불투명한 것 가운데 맨 나중에 그려서, 가려진 하늘은 칠하지 않는다
     scene.add(sky);
@@ -238,9 +239,9 @@ window.World = (function () {
     const pm = new T.PMREMGenerator(renderer), envScene = mirrored(skyMaterial(u)), studio = studioOf(renderer);
     let envRT = null;
     function bakeEnv() {
-      const old = envRT;
+      const old = envRT, om = u.om.value, st = u.star.value; u.om.value = 0; u.star.value = now.star; // 검이 잠깐 바꾼 하늘은 비치지 않는다
       envRT = pm.fromScene(envScene, 0.02, 0.1, 100);
-      scene.environment = envRT.texture;
+      u.om.value = om; u.star.value = st; scene.environment = envRT.texture;
       old?.dispose();
     }
 
@@ -454,7 +455,15 @@ window.World = (function () {
       sun.color.copy(now.sun); sun.intensity = now.si; dim();
     }
     const gloom = new T.Color('#20262e');
-    function dim() { u.dim.value = mood * 0.72; hemi.intensity = now.hemi * (1 - 0.45 * mood); sun.intensity = now.si * (1 - 0.42 * mood); scene.fog.color.copy(now.hor).lerp(gloom, 0.62 * mood); scene.fog.near = 16 - 8 * mood; scene.fog.far = 100 - 56 * mood; hills.forEach((m) => m.material.color.copy(now.hill).lerp(now.hor, m.userData.haze).lerp(gloom, 0.6 * mood)); ember.intensity = 5 * mood; }
+    // 후반의 검이 하늘빛을 잠깐 바꾼다. color: 물드는 색, power: 얼마나, hold: 머무는 시간(초), star: 별이 뜨는 정도, lit: 햇빛이 남는 비율. 잇달아 부르면 끊기지 않고 이어진다
+    const sign = { k: 0, to: 0, left: 0, star: 0, lit: 1, hue: new T.Color('#000000') }, hueTo = new T.Color();
+    function omen(color, power, hold, { star = 0, lit = 0.5 } = {}) { hueTo.set(color); if (sign.k < 0.03) sign.hue.copy(hueTo); Object.assign(sign, { to: power, left: hold, star, lit }); }
+    function foretell(dt) {
+      if (sign.left > 0 && (sign.left -= dt) <= 0) sign.to = 0; if (!sign.to && sign.k < 0.004) { if (sign.k) { sign.k = 0; paint(); } return; }
+      sign.k += (sign.to - sign.k) * (1 - Math.exp(-dt * (sign.to > sign.k ? 5 : 2))); sign.hue.lerp(hueTo, 1 - Math.exp(-dt * 5)); dim();
+    }
+    function dim() { u.dim.value = mood * 0.72; hemi.intensity = now.hemi * (1 - 0.45 * mood); sun.intensity = now.si * (1 - 0.42 * mood); scene.fog.color.copy(now.hor).lerp(gloom, 0.62 * mood); scene.fog.near = 16 - 8 * mood; scene.fog.far = 100 - 56 * mood; hills.forEach((m) => m.material.color.copy(now.hill).lerp(now.hor, m.userData.haze).lerp(gloom, 0.6 * mood)); ember.intensity = 5 * mood;
+      const o = sign.k; u.om.value = o; u.star.value = Math.max(now.star, sign.star * o); if (!o) return; u.omen.value.copy(sign.hue); const s = 1 - (1 - sign.lit) * o; hemi.intensity *= 0.35 + 0.65 * s; sun.intensity *= s; sun.color.copy(now.sun).lerp(sign.hue, 0.45 * o); scene.fog.color.lerp(sign.hue, 0.8 * o); hills.forEach((m) => m.material.color.lerp(sign.hue, 0.6 * o)); puff.color.copy(now.hor).lerp(new T.Color('#ffffff'), 0.6 * (1 - now.star)).lerp(sign.hue, 0.85 * o); }
     let shifting = 0;
     function setTier(tier, instant) {
       Object.assign(goal, timeAt(tier));
@@ -469,6 +478,7 @@ window.World = (function () {
       const near = Math.max(0, Math.min(1, (11.5 - Math.hypot(P.x, P.z)) / 4)); if (Math.abs(near - mood) > 0.002) { mood += (near - mood) * (1 - Math.exp(-dt * 2.4)); dim(); }
       for (const g of [...burning, soul]) { const { k, a } = g.userData, big = g === soul ? (open ? 2.1 : 0.8) : 1, w = 1 + 0.14 * Math.sin(time * 11 + a) + 0.09 * Math.sin(time * 23 + a * 3); g.scale.set(k * big * (2 - w), k * big * w, k * big * (2 - w)); g.rotation.y = time * 1.7 + a; g.rotation.z = 0.07 * Math.sin(time * 5 + a); }
       hearthLight.intensity = 5 + 0.9 * Math.sin(time * 9) + 0.6 * Math.sin(time * 21.7); coals.material.opacity = 0.72 + 0.14 * Math.sin(time * 3.1);
+      foretell(dt);
       if (shifting > 0) {
         shifting -= dt;
         const k = 1 - Math.exp(-dt * 2.2);
@@ -499,7 +509,7 @@ window.World = (function () {
     return {
       renderer, scene, camera, view, studio, rehearse, resize, frame, update, setTier, bakeEnv, small,
       solid: SOLID, forge, rig, field: FIELD, merchant: MERCHANT, slot: SLOT, pad: PAD, altar: ALTAR,
-      kindle: (on) => { open = on; }, get mood() { return mood; }, // kindle: 환생 제단의 불을 키운다
+      kindle: (on) => { open = on; }, omen, get mood() { return mood; }, // kindle: 환생 제단의 불을 키운다
       center: CENTER, turn: TURN, reachable: REACHABLE,
       anvil: forge.localToWorld(new T.Vector3(ANVIL[0] + 0.05, 0.86, ANVIL[1])), // 윗면 가운데
       measure: (ratio, hold, on) => { if (!on) nd.a = REST; needleTo(gaugeAngle(ratio), 0.12, 0.075, 0.1, ratio < 1 ? GA[1] - 0.01 : 9); nd.hold = hold; }, // 계기판: 때릴 때마다 맨 아래에서 다시 올라와 그 값에서 잠깐 떨다가 돌아온다. on: 연속 베기의 둘째 타부터는 있던 데서 이어 오른다. 썰지 못한 한 방은 떨려도 빨간 칸에 들어가지 않는다

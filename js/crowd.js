@@ -112,7 +112,7 @@ window.Crowd = (function () {
     const HIGH = 2.6, WIDE = 0.22, BODY = 0.3, max = () => Logic.farmHp(level);
     function put(d, still, all) {
       const rich = all || lucky(); if (rich) gilt ??= dress(true); moved = true; alive++;
-      d.at = null; Object.assign(d, { ...d.home, rich, yaw: Math.PI + rnd(-0.07, 0.07), hp: max(), max: max(), blow: null, up: true, y: still ? 0 : HIGH, vy: 0, delay: rnd(0, 0.3), falling: !still, face: 0, wx: 0, wz: 0, vx: 0, vz: 0, pulled: 0 }); d.ring[2] = still ? WIDE : -BODY;
+      d.at = null; d.lift = null; Object.assign(d, { ...d.home, rich, yaw: Math.PI + rnd(-0.07, 0.07), hp: max(), max: max(), blow: null, up: true, y: still ? 0 : HIGH, vy: 0, delay: rnd(0, 0.3), falling: !still, face: 0, wx: 0, wz: 0, vx: 0, vz: 0, pulled: 0 }); d.ring[2] = still ? WIDE : -BODY;
     }
     // 모든 자리에 새로 세운다. still: 떨어뜨리지 않고 서 있게
     function wave(still) { alive = 0; const all = !still && flood(); for (const d of list) put(d, still, all); walls(); }
@@ -129,16 +129,18 @@ window.Crowd = (function () {
     const cap = (v) => Math.max(-9, Math.min(9, v));
     function knock(d, face, way, k) { d.face = face; d.vx = cap(d.vx - 1.6 - 2.6 * k); d.vz = cap(d.vz + (2 + 3.4 * k) * way); }
     // at 둘레 r 안에 선 것들을 c로 끌어당긴다. 한 점에 겹치지 않게 조금씩 떨어져 멈춘다
-    function pull(at, r, c, dt) {
-      const k = 1 - Math.exp(-dt * 5.5); list.forEach((d, i) => { if (!standing(d) || Math.hypot(d.x - at.x, d.z - at.z) > r + 0.3) return; const a = i * 2.4, m = 0.5 + 0.21 * Math.sqrt(i); d.x += (c.x + Math.cos(a) * m - d.x) * k; d.z += (c.z + Math.sin(a) * m - d.z) * k; const x = d.x - at.x, z = d.z - at.z, e = Math.hypot(x, z) || 1; if (e < 1.5) { d.x = at.x + (x / e) * 1.5; d.z = at.z + (z / e) * 1.5; } d.vz += 9 * dt; d.pulled = 0.25; }); moved = true; // 사람을 뚫고 지나가지 않고 비켜 간다
+    function pull(at, r, c, dt, who = list, rate = 5.5) { // who: 이것들만 끈다
+      const k = 1 - Math.exp(-dt * rate); who.forEach((d, i) => { if (!standing(d) || d.npc || Math.hypot(d.x - at.x, d.z - at.z) > r + 0.3) return; const a = i * 2.4, m = 0.5 + 0.21 * Math.sqrt(i); d.x += (c.x + Math.cos(a) * m - d.x) * k; d.z += (c.z + Math.sin(a) * m - d.z) * k; const x = d.x - at.x, z = d.z - at.z, e = Math.hypot(x, z) || 1; if (e < 1.5) { d.x = at.x + (x / e) * 1.5; d.z = at.z + (z / e) * 1.5; } d.vz += 9 * dt; d.pulled = 0.25; }); moved = true; // 사람을 뚫고 지나가지 않고 비켜 간다
     }
+    // 바람에 떠오른다. h: 높이, dur: 떨어질 때까지, delay: 몇 초 뒤에. 떠 있는 동안에도 맞는다
+    function lift(d, h, dur, delay = 0) { d.lift = { t: -delay, h, dur }; }
     // 한 번에 썬다. dead: 이번에 썰리는 것들, way: 벤 쪽, apart: 저마다 따로 터지는가, spotOf: 그것의 어디를 겨누었는가(aimAt). 화면에 그을 검흔을 돌려준다: 하나만 벤 자리({ d, face, a, y, u })이거나 모두를 지나는 한 줄(path)
     function fell(dead, id, way, P, apart, spotOf) {
-      const faceOf = (d) => Math.atan2(P.x - d.x, P.z - d.z), size = kind.size, one = (d) => { const s = spotOf(d); return { d, face: faceOf(d), ...s, a: through(CUTS[id][0][0], s.u / size, s.y / size)[0] }; }, step = (v, n) => Math.round(v / n) * n;
-      if (dead.length < 2 || apart || id === 'split') {
+      const faceOf = (d) => Math.atan2(P.x - d.x, P.z - d.z), size = kind.size, one = (d) => { const s = spotOf(d); return { d, face: faceOf(d), ...s, a: through(s.a ?? CUTS[id][0][0], s.u / size, s.y / size)[0] }; }, ride = dead.length > 0 && spotOf(dead[0]).ride, step = (v, n) => Math.round(v / n) * n;
+      if (dead.length < 2 || apart || ride || id === 'split') { // ride: 날아가는 것이 저마다 지나간 높이에서 썬다
         const any = [1, 1.25, 1.5][(Math.random() * 3) | 0]; // 겨누지 않은 것이 따로 터질 때의 높이. 틀을 너무 많이 만들지 않게 한 번에 하나만 쓴다
-        for (const d of dead) { const s = spotOf(d), y = apart && !s.direct ? any : step(s.y / size, 0.06); cut(d, id, faceOf(d), P, { cuts: CUTS[id].slice(0, id === 'cross' ? 2 : 1).map(([a]) => through(a, step(s.u / size, 0.08), y)) }); }
-        return dead.length < 2 ? dead.map(one) : apart ? [] : [one(dead.reduce((a, b) => (Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b)))]; } // 세로로 가를 때는 맨 앞에만 긋는다
+        for (const d of dead) { const s = spotOf(d), y = apart && !s.direct ? any : step(s.y / size, 0.06); cut(d, id, faceOf(d), P, { cuts: CUTS[id].slice(0, id === 'cross' ? 2 : 1).map(([a], i) => through(i || s.a === undefined ? a : step(s.a, 0.05), step(s.u / size, 0.08), y)) }); }
+        return dead.length < 2 ? dead.map(one) : apart || ride ? [] : [one(dead.reduce((a, b) => (Math.hypot(a.x - P.x, a.z - P.z) < Math.hypot(b.x - P.x, b.z - P.z) ? a : b)))]; } // 세로로 가를 때는 맨 앞에만 긋는다
       const c = Math.cos(P.yaw), s = Math.sin(P.yaw), side = (x, z) => (x - P.x) * c - (z - P.z) * s, us = dead.map((d) => side(d.x, d.z)), lo = Math.min(...us), hi = Math.max(...us);
       const aimed = dead.map(spotOf).reduce((a, b) => (b.off < a.off ? b : a)), pin = clamp(0, lo, hi), k = Math.min(TILT[id], BAND / Math.max(0.4, hi - pin, pin - lo)) * way, planes = id === 'cross' ? [[k, 0.15], [-k, -0.15]] : [[k, 0]], level = ([k, y], u) => clamp(aimed.y + y + k * (u - pin), LOW * size, TOP * size); // 시선이 닿은 곳을 지나는 면. level: 옆으로 u만큼 간 곳에서 그 면의 높이
       dead.forEach((d, i) => cut(d, id, P.yaw, P, { cuts: planes.map((p) => [Math.atan(step(p[0], 0.04)), step(level(p, us[i]) / size + LEAN * FRONT, RUNG), 0]), push: -way, wait: ((way > 0 ? hi - us[i] : us[i] - lo) / (hi - lo || 1)) * 0.07 }));
@@ -159,11 +161,11 @@ window.Crowd = (function () {
     }
     // 하나가 썰린다. face: 벤 사람이 있는 쪽. 다 썰고 나서 walls를 부른다
     function cut(d, id, face, player, { cuts, push = 0, wait = 0 } = {}) {
-      d.up = false; moved = true; if (!--alive) again = AGAIN * rest();
+      const high = d.y || 0; d.up = false; d.lift = null; moved = true; if (!--alive) again = AGAIN * rest();
       const m = moldOf(id, id === 'leg' ? 0 : face - d.yaw, d.rich, cuts), inner = d.yaw - face, size = kind.size, room = Math.max(0, Math.hypot(d.x - player.x, d.z - player.z) - 1.05);
       for (const s of m.parts) {
-        const pos = s.c.clone().applyAxisAngle(UP, inner).multiplyScalar(size); if (s.live.length >= HOLD) s.live.shift();
-        s.live.push(shard({ t: -wait, push, pos, foot: pos.clone(), base: s.base, n: m.n, side: push ? push * 0.25 : pos.x, half: id === 'split' ? Math.sign(pos.x) || 1 : 0, tip: id === 'leg' && !s.base ? LEG * size : 0, roll: rnd(-0.25, 0.25), room, x: d.x, z: d.z, face, inner }));
+        const pos = s.c.clone().applyAxisAngle(UP, inner).multiplyScalar(size); pos.y += high; if (s.live.length >= HOLD) s.live.shift();
+        s.live.push(shard({ t: -wait, push, pos, foot: pos.clone(), base: s.base && high < 0.2, n: m.n, side: push ? push * 0.25 : pos.x, half: id === 'split' ? Math.sign(pos.x) || 1 : 0, tip: id === 'leg' && !s.base && high < 0.2 ? LEG * size : 0, roll: rnd(-0.25, 0.25), room, x: d.x, z: d.z, face, inner }));
       }
     }
     const worldOf = (p, out = v3) => out.copy(p.pos).applyAxisAngle(UP, p.face).add(sc.set(p.x, 0, p.z));
@@ -177,6 +179,7 @@ window.Crowd = (function () {
           any = true; if ((d.delay -= dt) > 0) return;
           d.vy -= 26 * dt; d.y += d.vy * dt; d.ring[2] = -BODY + (WIDE + BODY) * Math.min(1, 1 - d.y / HIGH); if (d.y <= 0) { d.y = 0; d.falling = false; d.vz = 1.2; d.vx = 1.5; d.face = d.yaw; onLand(d); }
         }
+        if (d.lift) { const l = d.lift; l.t += dt; const u = Math.min(1, Math.max(0, l.t / l.dur)); d.y = l.h * Math.sin(Math.PI * u) ** 0.6; if (u > 0) { d.vz += Math.sin(l.t * 9 + d.home.x) * 26 * dt; any = d.was = true; } if (u >= 1) { d.lift = null; d.y = 0; d.vx = 1.5; onLand(d); } }
         const live = Math.abs(d.wx) + Math.abs(d.wz) + (Math.abs(d.vx) + Math.abs(d.vz)) * 0.1 > 0.0008;
         if (live) for (let k = 0; k < 2; k++) { const h = dt / 2; d.vx += (-d.wx * 190 - d.vx * 7) * h; d.vz += (-d.wz * 170 - d.vz * 6.5) * h; d.wx += d.vx * h; d.wz += d.vz * h; }
         // 블랙홀에 끌려갔으면 제자리로 돌아온다
@@ -200,7 +203,7 @@ window.Crowd = (function () {
       }
     }
     function clear() { for (const m of molds.values()) for (const s of m.parts) s.live.length = 0; }
-    return { set, wave, pick, all, extra, standing, nearest, knock, pull, walls, fell, topple, update, clear, list, get busy() { return busy; }, get alive() { return alive; }, get kind() { return kind; }, get size() { return kind.size; } };
+    return { set, wave, pick, all, extra, standing, nearest, knock, pull, lift, walls, fell, topple, update, clear, list, get busy() { return busy; }, get alive() { return alive; }, get kind() { return kind; }, get size() { return kind.size; } };
   }
   return { create, fall, shard, normalOf, gaze, aimAt, through, planeOf, CUTS, CUT, LEG, LIFE, AGAIN, turn };
 })();

@@ -238,7 +238,7 @@ window.FX = (function () {
     return {
       wake, setMute(m) { mute = m; if (out) out.gain.value = loud(); }, setVolume(v) { vol = v; if (out) out.gain.value = loud(); },
       // 휘두르는 소리: 가벼운 칼일수록 높고 짧다
-      swing(kind = 'dagger') { if (kind === 'great') return whoom(); const [d, v, f, to] = { dagger: [0.2, 0.5, 900, 3200], rapier: [0.16, 0.5, 1300, 4200], saber: [0.2, 0.5, 780, 2700], light: [0.34, 0.4, 1500, 5200], long: [0.25, 0.55, 560, 1900], hammer: [0.2, 0.5, 500, 1500] }[kind] || [0.25, 0.55, 560, 1900]; hiss(d, v, f, to, 1.4, 'bandpass', 0, 0.05); },
+      swing(kind = 'dagger') { if (kind === 'great') return whoom(); if (kind === 'light') return this.vroom(); const [d, v, f, to] = { dagger: [0.2, 0.5, 900, 3200], rapier: [0.16, 0.5, 1300, 4200], saber: [0.2, 0.5, 780, 2700], light: [0.34, 0.4, 1500, 5200], long: [0.25, 0.55, 560, 1900], hammer: [0.2, 0.5, 500, 1500] }[kind] || [0.25, 0.55, 560, 1900]; hiss(d, v, f, to, 1.4, 'bandpass', 0, 0.05); },
       hit(k, metal) { tone(150, 0.16, 0.5 + k * 0.3, 'triangle', 55); hiss(0.12, 0.6, 1400, 300, 0.7); if (metal) ring(rnd(620, 720), 0.09, 0.5); },
       heal: () => { tone(420, 0.22, 0.07, 'sine', 840, 0.12); },
       // 녹음된 칼 소리를 2배속으로. 맞는 순간에 부르므로 앞부분(휘두르는 소리)은 건너뛰고 본체 바로 앞부터 튼다
@@ -286,6 +286,41 @@ window.FX = (function () {
       rise: () => { tone(220, 0.55, 0.13, 'triangle', 880, 0, 0.2); hiss(0.5, 0.14, 700, 3200, 1.4, 'bandpass', 0, 0.25); },
       star: (i = 0) => tone(1046 * Math.pow(2, [0, 2, 4, 7, 9, 12, 14, 16, 19, 21][i % 10] / 12), 0.4, 0.08, 'sine'),
       hole: () => { tone(48, 1, 0.7, 'sine', 105, 0, 0.3); hiss(0.95, 0.4, 240, 1500, 1.2, 'bandpass', 0, 0.6); },
+      // 광검: 낮은 톱니파 셋이 스치듯 부풀었다 꺼지며 '붕-' 하고 울린다
+      vroom(k = 1) {
+        if (!on()) return; const t = ac.currentTime, f = ac.createBiquadFilter(), g = ac.createGain(), am = ac.createGain(), lfo = ac.createOscillator(), dep = ac.createGain(), D = 0.62; f.type = 'lowpass'; f.Q.value = 3; f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(1500, t + 0.17); f.frequency.exponentialRampToValueAtTime(240, t + D); env(g, t, 0.13, 0.42 * k, D - 0.13); am.gain.value = 0.8; dep.gain.value = 0.2; lfo.frequency.value = 27; lfo.connect(dep).connect(am.gain); lfo.start(t); lfo.stop(t + D + 0.05); f.connect(am).connect(g).connect(out);
+        for (const [hz, v, type] of [[92, 0.6, 'sawtooth'], [93.7, 0.6, 'sawtooth'], [184.6, 0.35, 'square']]) { const o = ac.createOscillator(), w = ac.createGain(); o.type = type; w.gain.value = v; o.frequency.setValueAtTime(hz * 0.92, t); o.frequency.exponentialRampToValueAtTime(hz * 1.42, t + 0.17); o.frequency.exponentialRampToValueAtTime(hz * 0.84, t + D); o.connect(w).connect(f); o.start(t); o.stop(t + D + 0.05); }
+      },
+      // 용뼈: 목구멍이 떨리는 긴 포효. 떨림이 점점 느려진다
+      dragon() {
+        if (!on()) return; const t = ac.currentTime, D = 1.35, f = ac.createBiquadFilter(), g = ac.createGain(), am = ac.createGain(), lfo = ac.createOscillator(), dep = ac.createGain(); f.type = 'bandpass'; f.Q.value = 1.1; f.frequency.setValueAtTime(320, t); f.frequency.exponentialRampToValueAtTime(950, t + 0.3); f.frequency.exponentialRampToValueAtTime(260, t + D); env(g, t, 0.16, 1.5, D - 0.16); am.gain.value = 0.55; dep.gain.value = 0.45; lfo.type = 'sawtooth'; lfo.frequency.setValueAtTime(34, t); lfo.frequency.exponentialRampToValueAtTime(15, t + D); lfo.connect(dep).connect(am.gain); lfo.start(t); lfo.stop(t + D + 0.05); f.connect(am).connect(g).connect(out);
+        for (const [a, b, c, v] of [[74, 118, 52, 0.5], [77, 125, 55, 0.5], [148, 243, 101, 0.25]]) { const o = ac.createOscillator(), w = ac.createGain(); o.type = 'sawtooth'; w.gain.value = v; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + 0.3); o.frequency.exponentialRampToValueAtTime(c, t + D); o.connect(w).connect(f); o.start(t); o.stop(t + D + 0.05); }
+        const n = ac.createBufferSource(), w = ac.createGain(); n.buffer = noise; n.loop = true; w.gain.value = 0.5; n.connect(w).connect(f); n.start(t); n.stop(t + D + 0.05); tone(58, 1, 0.4, 'sine', 34, 0.05, 0.15);
+      },
+      chomp: () => { tone(960, 0.035, 0.35, 'triangle', 420); tone(1430, 0.03, 0.22, 'triangle', 700, 0.012); tone(210, 0.13, 0.7, 'triangle', 62); hiss(0.08, 0.7, 2600, 600, 0.8); hiss(0.2, 0.25, 700, 200, 0.7, 'lowpass', 0.03); }, // 뼈와 뼈가 맞부딪는 '딱'
+      // 뇌전 쿠나이: 날에 전기가 차오르며 지직거린다
+      volt() { for (let i = 0; i < 16; i++) hiss(0.022, 0.16 + 0.018 * i, rnd(2800, 8000), rnd(1500, 5000), 3, 'bandpass', i * 0.021 + rnd(0, 0.012), 0.001); tone(118, 0.36, 0.13, 'sawtooth', 470, 0, 0.12); tone(121, 0.36, 0.1, 'square', 485, 0, 0.12); },
+      // 벼락: 하늘이 찢어지는 소리 뒤로 우르릉이 길게 굴러간다
+      smite(k = 1) { hiss(0.05, 1 * k, 9000, 3000, 0.5, 'highpass', 0, 0.001); hiss(0.16, 0.9 * k, 5200, 700, 0.5, 'bandpass', 0.015, 0.002); tone(88, 0.8, 0.95 * k, 'sine', 27, 0.02); tone(190, 0.25, 0.4 * k, 'triangle', 48, 0.01); for (let i = 0; i < 5; i++) hiss(0.34, (0.5 - i * 0.075) * k, rnd(300, 560), rnd(70, 120), 0.5, 'lowpass', 0.12 + i * 0.19 + rnd(0, 0.07), 0.07); },
+      // 블로섬 소드: 가야금 줄을 훑어 내리는 소리와 산들바람. petal은 꽃잎이 스칠 때마다 한두 줄만 퉁긴다
+      blossom() { [19, 16, 14, 12, 9, 7, 4, 2].forEach((s, i) => this.pluck(s, 0.13, i * 0.052)); hiss(0.9, 0.16, 900, 2900, 0.9, 'bandpass', 0, 0.35); },
+      pluck(s, v = 0.12, at = 0) { const f = 392 * Math.pow(2, s / 12); tone(f * 1.012, 0.75, v, 'triangle', f, at, 0.002); tone(f * 2, 0.4, v * 0.45, 'sine', f * 2, at, 0.002); hiss(0.018, v * 1.5, f * 4, f * 3, 2, 'bandpass', at, 0.001); },
+      petal() { const l = [0, 2, 4, 7, 9, 12, 14]; for (let i = 0; i < 2; i++) this.pluck(l[(Math.random() * l.length) | 0], 0.09, i * 0.09); hiss(0.35, 0.1, 1500, 3200, 1, 'bandpass', 0, 0.12); },
+      // 월광검: 유리잔을 문지르는 듯한 울림. orbit은 검기가 돌며 우웅우웅 멀어졌다 돌아온다
+      lunar() { [523, 659, 988, 1318].forEach((f, i) => { tone(f, 1.25, 0.075, 'sine', f * 1.004, i * 0.05, 0.16); tone(f * 1.006, 1.25, 0.05, 'sine', f * 0.998, i * 0.05, 0.22); }); hiss(0.5, 0.12, 5200, 8200, 3, 'bandpass', 0, 0.2); },
+      orbit(dur = 1.4) { const N = Math.round(dur / 0.13); for (let i = 0; i < N; i++) { const u = i / (N - 1), far = Math.sin(u * Math.PI), f = 420 - 170 * far; hiss(0.11, 0.3 * (1 - 0.65 * far), f * 1.6, f * 2.6, 2.4, 'bandpass', i * 0.13, 0.05); tone(f, 0.11, 0.075 * (1 - 0.5 * far), 'sine', f * 1.12, i * 0.13, 0.05); } },
+      // ── 후반 검들의 무게 ──
+      drone: (f = 55, d = 1.8) => { tone(f, d, 0.4, 'sine', f * 0.94, 0, d * 0.35); tone(f * 1.5, d, 0.13, 'triangle', f * 1.47, 0, d * 0.4); hiss(d, 0.16, 210, 110, 0.7, 'lowpass', 0, d * 0.4); }, // 하늘빛이 바뀐다
+      choir: (f = 196, d = 1.5) => { [1, 1.26, 1.5, 2].forEach((k, i) => { tone(f * k, d, 0.09, 'triangle', f * k * 1.003, i * 0.07, d * 0.4); tone(f * k * 1.007, d, 0.05, 'sine', f * k, i * 0.07, d * 0.5); }); },
+      falling: (d = 0.8) => { hiss(d, 0.42, 160, 900, 0.8, 'lowpass', 0, d * 0.85); tone(620, d, 0.05, 'sawtooth', 150, 0, d * 0.7); tone(52, d, 0.35, 'sine', 84, 0, d * 0.8); }, // 큰 것이 떨어져 온다
+      quake: (k = 1) => { tone(74, 1.15, 1 * Math.min(1.1, k), 'sine', 24); tone(150, 0.32, 0.55 * k, 'triangle', 42); hiss(0.9, 0.75 * Math.min(1.2, k), 620, 60, 0.5, 'lowpass'); hiss(0.14, 0.35 * k, 2600, 500, 0.6); }, // 땅이 꺼지는 '쿠웅'
+      erupt: (i = 0) => { const f = 1 + i * 0.07; tone(125 * f, 0.36, 0.85, 'sine', 34); tone(260 * f, 0.12, 0.4, 'triangle', 70); hiss(0.42, 0.6, 1500 * f, 160, 0.5, 'lowpass'); hiss(0.3, 0.16, 3200, 1100, 0.8, 'bandpass', 0.05, 0.03); }, // 화산이 '펑'
+      sand: () => { hiss(0.95, 0.4, 700, 2400, 1.3, 'bandpass', 0, 0.3); hiss(0.8, 0.14, 4200, 6400, 0.9, 'bandpass', 0.08, 0.3); },
+      hook: () => { hiss(0.32, 0.4, 3000, 700, 2, 'bandpass', 0, 0.1); tone(700, 0.3, 0.08, 'sawtooth', 190, 0, 0.05); },
+      hoop: (k = 1) => ring(rnd(1500, 2350), 0.085 * k, 0.34),
+      slither: () => { for (let i = 0; i < 9; i++) tone(rnd(1700, 2600), 0.05, 0.05, 'triangle', undefined, i * 0.04); hiss(0.45, 0.25, 1700, 4200, 2, 'bandpass', 0, 0.12); },
+      gather: () => { for (let i = 0; i < 9; i++) ring(900 * Math.pow(1.09, i), 0.022 + i * 0.004, 0.16); hiss(0.5, 0.3, 900, 5200, 1.5, 'bandpass', 0, 0.42); },
+      drip: () => { tone(230, 0.18, 0.28, 'sine', 90); hiss(0.2, 0.22, 900, 300, 1, 'bandpass', 0, 0.04); },
       // ── 정비 공간과 도전 공간 ──
       block: () => { ring(rnd(1450, 1600), 0.11, 0.3); hiss(0.04, 0.35, 5200, 2600); }, // 무적인 것을 쳤다
       beep: (i = 0) => tone(620 * Math.pow(2, i / 12), 0.07, 0.09, 'square', undefined),

@@ -58,15 +58,24 @@ window.Spells = (function () {
       sun: () => { const g = new T.Group(), s = glow(new T.SphereGeometry(1, 32, 20), 'float n = ns(q*vec2(12.,7.)+vec2(t*1.4,-t))*.6 + ns(q*vec2(26.,15.)-t*2.)*.4; o = vec4(mix(c, vec3(1.,.98,.8), smoothstep(.25,.75,n)*.6+f*.45), 1.);'), h = glow(card, 'float r = length(q), a = atan(q.y,q.x), w = ns(vec2(a*5.,t*3.))*.2; o = vec4(c, pow(max(0.,1.-r+w*r),2.2)*.9);'); h.scale.setScalar(2.3); g.add(h, s); g.userData = { s, h }; return g; },
       // 블랙홀: 검은 공과 빨려 드는 고리
       hole: () => { const g = new T.Group(), b = bare(new T.SphereGeometry(1, 32, 20), new T.MeshBasicMaterial({ color: '#050008' })), d = glow(flat, 'float r = length(q), a = atan(q.y,q.x), s = ns(vec2(a*2.2+9./(r+.12)+t*5., r*7.)); float b = smoothstep(.2,.3,r)*smoothstep(1.,.25,r); o = vec4(mix(c,vec3(1.,.93,1.),pow(s,3.)*smoothstep(.7,.25,r)), b*(.25+.95*s));'), h = glow(card, 'float r = length(q); o = vec4(mix(c,vec3(1.),smoothstep(.06,0.,abs(r-.36))), smoothstep(.07,0.,abs(r-.36)) + smoothstep(1.,.36,r)*step(.36,r)*.5);'); d.scale.setScalar(4.4); h.scale.setScalar(2.85); g.add(d, h, b); g.userData = { b, d, h }; return g; },
-      rock: () => bare(new T.IcosahedronGeometry(1, 0), std('#3a3346', { roughness: 0.9, flatShading: true, emissive: '#a03cff', emissiveIntensity: 0.55 })),
+      rock: () => bare(new T.IcosahedronGeometry(1, 0), std('#3a2a2c', { roughness: 0.95, flatShading: true, emissive: '#ff4a12', emissiveIntensity: 0.5 })),
       // 줄: 두 점을 잇는 번개나 꼬리. 폭은 언제나 화면을 마주 본다
       line: () => { const N = 13, g = new T.BufferGeometry(), at = new Float32Array(N * 6), uv = new Float32Array(N * 4), ix = []; for (let i = 0; i < N; i++) { uv.set([0, i / (N - 1), 1, i / (N - 1)], i * 4); if (i) ix.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2, i * 2 - 1, i * 2 + 1); } g.setAttribute('position', new T.BufferAttribute(at, 3)); g.setAttribute('normal', new T.BufferAttribute(new Float32Array(N * 6).fill(1), 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(ix); const m = glow(g, 'float x = abs(q.x), y = q.y*.5+.5, w = mix(1., y, fade); o = vec4(mix(c,vec3(1.),smoothstep(.42,.12,x)), (smoothstep(.4,.2,x) + smoothstep(1.,.2,x)*.45)*w*(1.-smoothstep(.45,1.,k)));', { fade: num(0) }); m.userData.N = N; return m; },
       feather: () => bare(leaf(0.075, 0.42, 0.16), new T.MeshBasicMaterial({ color: '#ffffff', side: T.DoubleSide })),
       knife: () => bare(new T.ConeGeometry(0.045, 0.42, 4).scale(1, 1, 0.3).translate(0, 0.1, 0), std('#dfe6ec', { metalness: 0.9, roughness: 0.25, envMap: world.studio })),
       petals: () => { const n = small ? 130 : 340, m = new T.InstancedMesh(leaf(0.09, 0.2, 0.05), new T.MeshBasicMaterial({ side: T.DoubleSide }), n), C = new T.Color(); m.frustumCulled = false; for (let i = 0; i < n; i++) m.setColorAt(i, C.set(pick(['#ff8fbb', '#ffb3d1', '#ff6fa5', '#ffe0ec']))); m.userData.p = Array.from({ length: n }, () => [rnd(0, 6.28), sqrt(rnd(0.04, 1)), rnd(0.15, 2.7), rnd(1.6, 3.4), rnd(0, 6)]); return m; },
-      ghost: () => { const g = new T.Group(), mat = new T.MeshBasicMaterial({ color: '#4dff9a', transparent: true, opacity: 0.82, depthWrite: false }), dark = new T.MeshBasicMaterial({ color: '#04200f' }); g.add(bare(new T.SphereGeometry(0.2, 16, 12), mat), bare(new T.ConeGeometry(0.19, 0.75, 12, 1, true).rotateX(PI / 2).translate(0, 0, 0.42), mat), bare(new T.SphereGeometry(0.05, 8, 6).translate(-0.08, 0.03, -0.16), dark), bare(new T.SphereGeometry(0.05, 8, 6).translate(0.08, 0.03, -0.16), dark), bare(new T.SphereGeometry(0.045, 8, 6).scale(1, 1.6, 1).translate(0, -0.09, -0.15), dark)); return g; }, // 앞(-z)을 보는 해골 불
+      ghost: () => { const g = new T.Group(), mat = new T.MeshBasicMaterial({ color: '#8e0c1c', transparent: true, opacity: 0.86, depthWrite: false }), dark = new T.MeshBasicMaterial({ color: '#ff5a4a' }); g.add(bare(new T.SphereGeometry(0.2, 16, 12), mat), bare(new T.ConeGeometry(0.19, 0.75, 12, 1, true).rotateX(PI / 2).translate(0, 0, 0.42), mat), bare(new T.SphereGeometry(0.05, 8, 6).translate(-0.08, 0.03, -0.16), dark), bare(new T.SphereGeometry(0.05, 8, 6).translate(0.08, 0.03, -0.16), dark), bare(new T.SphereGeometry(0.045, 8, 6).scale(1, 1.6, 1).translate(0, -0.09, -0.15), dark)); return g; }, // 앞(-z)을 보는 해골 불
       dragon, whip: () => { const g = new T.Group(), geo = new T.OctahedronGeometry(0.1).scale(0.55, 0.22, 1.7), mat = std('#dfe7ff', { metalness: 0.95, roughness: 0.2, envMap: world.studio, emissive: '#5c7cff', emissiveIntensity: 0.25 }); for (let i = 0; i < 26; i++) g.add(bare(geo, mat)); return g; },
       phantom: () => { const m = bare(Sword.bladeOf('long').clone().rotateX(-PI / 2).rotateZ(PI / 2), new T.MeshBasicMaterial({ color: '#5fe9d8', transparent: true, opacity: 0.6, depthWrite: false, side: T.DoubleSide })); m.renderOrder = 7; return m; },
+      // 모래 회오리: 아래가 좁은 깔때기 두 겹이 서로 다른 빠르기로 돈다
+      twister: () => { const g = new T.Group(), one = () => glow(new T.CylinderGeometry(1, 0.22, 1, 26, 8, true).translate(0, 0.5, 0), 'float y = q.y*.5+.5, s = ns(vec2(q.x*5.+y*4.-t*3.6, y*7.-t*2.))*.6 + ns(vec2(q.x*13.+y*7.-t*7., y*16.))*.4; float a = smoothstep(.34,.72,s)*smoothstep(0.,.35,f)*smoothstep(0.,.08,y)*smoothstep(1.,.72,y); o = vec4(mix(c*.62, mix(c,vec3(1.),.45), s), a*.9*smoothstep(0.,.12,k)*(1.-smoothstep(.82,1.,k)));'), a = one(), b = one(); b.scale.set(0.62, 1.12, 0.62); g.add(a, b); g.userData = { a, b }; return g; },
+      // 둥글게 번지는 불길: 땅에 선 불의 고리
+      firering: () => glow(new T.CylinderGeometry(1.05, 1, 1, 72, 1, true).translate(0, 0.5, 0), 'float y = q.y*.5+.5, n = ns(vec2(q.x*46., y*2.6-t*7.))*.6 + ns(vec2(q.x*110.,y*6.-t*12.))*.4, a = smoothstep(y*.95, y*.95+.3, n+.3*(1.-y)); vec3 h = mix(vec3(1.,.93,.6), c, smoothstep(.02,.6,y+.3*(1.-n))); o = vec4(h, a*smoothstep(0.,.1,k)*(1.-smoothstep(.7,1.,k)));'),
+      hoop: () => bare(new T.TorusGeometry(0.2, 0.034, 8, 26), std('#ffd24a', { metalness: 1, roughness: 0.2, envMap: world.studio, emissive: '#a86a00', emissiveIntensity: 0.5 })),
+      ice: () => { const m = bare(new T.IcosahedronGeometry(1, 0).scale(0.62, 1.12, 0.62), std('#bfeaff', { roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.55, flatShading: true, envMap: world.studio, emissive: '#5fc4ff', emissiveIntensity: 0.25, depthWrite: false })); m.renderOrder = 6; return m; },
+      shard: () => bare(new T.TetrahedronGeometry(0.2).scale(0.55, 1.7, 0.2), std('#c9d2d0', { metalness: 0.9, roughness: 0.3, flatShading: true, envMap: world.studio, emissive: '#3fd0c0', emissiveIntensity: 0.45 })),
+      // 하늘에 걸린 별 하나
+      sky: () => glow(card, 'float r = length(q), a = atan(q.y,q.x), ray = pow(abs(cos(a*2.)),40.); float in1 = smoothstep(0.,.08,k), e = in1*(1.-smoothstep(.75,1.,k)); o = vec4(mix(c,vec3(1.),smoothstep(.3,0.,r)), clamp(smoothstep(.16,.04,r)*1.4 + ray*smoothstep(1.,.05,r)*.8 + pow(max(0.,1.-r),4.)*.5,0.,1.)*e*(.85+.15*sin(t*9.)));'),
       sword: null, // 그때그때 다른 검. giant와 missile이 채운다
     };
     function leaf(w, l, bow) { const s = new T.Shape(); s.moveTo(0, -l / 2); s.bezierCurveTo(w, -l * 0.25, w, l * 0.25, 0, l / 2); s.bezierCurveTo(-w, l * 0.25, -w, -l * 0.25, 0, -l / 2); const g = new T.ShapeGeometry(s, 5), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, bow * (p.getY(i) / l) ** 2 * 2); return g; }
@@ -101,12 +110,12 @@ window.Spells = (function () {
       return show(kind, dur, (k, o) => { if (!k) { o.position.set(at.x - sin(at.yaw || 0) * fwd, y, at.z - cos(at.yaw || 0) * fwd); o.rotation.y = at.yaw || 0; o.scale.set(sx, 1, sz); paint(o, 0, color); o.userData.swing = 0; more?.(o, o.material.uniforms); } paint(o, !o.userData.swing ? k : k < 0.5 ? smooth(k * 2) * 0.645 : 0.645 + (k - 0.5) * 0.71); });
     }
     // swing: 칼이 그 범위를 훑는 데 걸리는 시간. 주면 앞머리가 칼날과 나란히 돌고, 다 돈 뒤에 사라진다
-    const arc = (at, r, deg, color, { dir = 1, y = 1.05, tilt = 0, dur = 0.3, inner = 0.35, swing = 0 } = {}) => lay('arc', at, swing ? swing * 2 : dur, color, r, r, y, 0, (o, u) => { o.userData.swing = swing; u.half1.value = (deg * PI) / 360; u.dir.value = dir; u.inr.value = inner; o.rotation.z = tilt; if (deg < 300) o.rotation.x = -min(0.13, 0.55 / r); });
+    const arc = (at, r, deg, color, { dir = 1, y = 1.05, lean, dur = 0.3, inner = 0.35, swing = 0 } = {}) => lay('arc', at, swing ? swing * 2 : dur, color, r, r, y, 0, (o, u) => { o.userData.swing = swing; u.half1.value = (deg * PI) / 360; u.dir.value = dir; u.inr.value = inner; o.rotation.x = lean ?? (deg < 300 ? -min(0.13, 0.55 / r) : 0); }); // lean: 앞이 들리는 각도
     const wave = (at, r, color, dur = 0.55, y = 0.05) => lay('wave', at, dur, color, r, r, y);
-    const lunge = (at, r, w, color, { dur = 0.32, y = 1.15 } = {}) => lay('lunge', at, dur, color, w / 2, r - 0.7, y, 0.7, (o) => { o.scale.y = w / 2; });
+    const lunge = (at, r, w, color, { dur = 0.32, y = 1.15, lean = 0 } = {}) => lay('lunge', at, dur, color, w / 2, r - 0.7, y, 0.7, (o) => { o.scale.y = w / 2; o.rotation.x = lean; });
     const slit = (at, r, w, color, dur = 0.5) => lay('slit', at, dur, color, w / 2, (r - 0.5) / 2, 0.05, (r + 0.5) / 2);
     const crack = (at, r, w, color, dur = 1.6) => lay('crack', at, dur, color, w / 2, r / 2, 0.035, r / 2);
-    const wind = (at, r, deg, color, dur = 0.45) => { for (const y of [0.5, 1.2]) lay('wind', at, dur, color, r, r, y, 0, (o, u) => { u.half1.value = (deg * PI) / 360; }); };
+    const wind = (at, r, deg, color, { dur = 0.45, y = 1.05, lean = 0 } = {}) => { for (const d of [-0.55, 0.15]) lay('wind', at, dur, color, r, r, y + d, 0, (o, u) => { u.half1.value = (deg * PI) / 360; o.rotation.x = lean; }); };
     const pillar = (x, z, r, h, color, dur = 0.55) => show('pillar', dur, (k, o) => { if (!k) { o.position.set(x, 0, z); o.rotation.y = rnd(0, 6); } o.scale.set(r, h * min(1, k * 6), r); paint(o, k, color); });
     const beam = (x, z, r, h, color, dur = 0.4) => show('beam', dur, (k, o) => { o.position.set(x, 0, z); o.scale.set(r * (1 - 0.5 * k), h, r * (1 - 0.5 * k)); paint(o, k, color); });
     const flash = (at, size, color, dur = 0.25) => show('flash', dur, (k, o) => { if (!k) { o.position.copy(at); o.userData.r = rnd(0, 6); } o.quaternion.copy(camera.quaternion); o.rotateZ(o.userData.r); o.scale.setScalar(size); paint(o, k, color); });
@@ -120,6 +129,16 @@ window.Spells = (function () {
     }
     const bolt = (a, b, color, { wide = 0.13, jag = 0.32, dur = 0.24 } = {}) => { a = a.clone(); b = b.clone(); return show('line', dur, (k, o, dt, t) => { string(o, a, b, wide, jag, Math.floor(t / 0.05)); paint(o, k, color).fade.value = 0; }); };
     // 꼬리를 끌며 a에서 b로 간다. 닿으면 end
+    // 굽은 줄: path(u, out)이 0~1의 점을 돌려준다. grow까지 앞으로 자라난 뒤 옅어진다. thin: 끝으로 갈수록 가늘다
+    const cA = new T.Vector3(), cB = new T.Vector3(), cS = new T.Vector3();
+    function ribbon(o, path, u0, u1, wide, thin) {
+      const N = o.userData.N, at = o.geometry.attributes.position;
+      for (let i = 0; i < N; i++) { const u = u0 + ((u1 - u0) * i) / (N - 1); path(max(0, u - 0.02), cA); path(min(1, u + 0.02), cB); cS.subVectors(cB, cA); path(u, cA); cS.cross(cB.subVectors(cA, eye)).normalize().multiplyScalar(wide * (thin ? 1 - 0.8 * (i / (N - 1)) : 1)); at.setXYZ(i * 2, cA.x - cS.x, cA.y - cS.y, cA.z - cS.z); at.setXYZ(i * 2 + 1, cA.x + cS.x, cA.y + cS.y, cA.z + cS.z); }
+      at.needsUpdate = true;
+    }
+    const curve = (path, dur, color, { wide = 0.1, grow = 0.4, fade = 0, thin = false } = {}) => show('line', dur, (k, o) => { ribbon(o, path, 0, max(0.03, min(1, k / grow)), wide, thin); paint(o, k < grow ? 0.1 : 0.1 + (0.9 * (k - grow)) / (1 - grow), color).fade.value = fade; });
+    // 세 점을 지나는 매끄러운 길
+    const bend = (a, m, b) => { a = a.clone(); m = m.clone(); b = b.clone(); return (u, out) => out.set(0, 0, 0).addScaledVector(a, (1 - u) ** 2).addScaledVector(m, 2 * u * (1 - u)).addScaledVector(b, u * u); };
     const streak = (a, b, dur, color, { wide = 0.09, tail = 2.4 } = {}, end) => { a = a.clone(); b = b.clone(); const h = new T.Vector3(), s = new T.Vector3(), len = a.distanceTo(b); return show('line', dur, (k, o) => { h.lerpVectors(a, b, k); s.lerpVectors(a, b, max(0, k - tail / len)); string(o, s, h, wide, 0, 0); paint(o, k * 0.4, color).fade.value = 1; }, end); };
 
     // ── 솟는 가시: 얼음, 수정, 피 ──
@@ -135,11 +154,13 @@ window.Spells = (function () {
       const dir = b.clone().sub(a).normalize(), turn = new T.Quaternion().setFromUnitVectors(UP, dir), from = a.clone(), to = b.clone();
       return show('fly-' + id, dur, (k, o) => { o.position.lerpVectors(from, to, k); o.quaternion.copy(turn); if (spin) o.rotateY(k * spin); o.scale.setScalar(scale); }, end, () => plain(Sword.build({ shape: id, lv: 0 })));
     };
+    // 손에 든 검이 거대해져 눕는다. 칼끝이 앞(-z), 날이 도는 쪽을 본다. 뿌리가 원점이고 칼끝까지의 길이가 1이다
+    const huge = (id) => { const f = Forms.FORM[id], s = 1 / f.len, g = Sword.bladeOf(id).clone().translate(0, -f.grip / 2 - 0.035, 0).rotateX(-PI / 2).rotateZ(PI / 2).scale(s, s, s); return bare(g, std('#c9d2dc', { metalness: 0.35, roughness: 0.4, emissive: '#8fa0b4', emissiveIntensity: 0.35, side: T.DoubleSide })); }; // 날만 눕힌 것: 밑동이 원점, 끝이 -z, 길이 1
     const plain = (g) => { g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.frustumCulled = false; } }); return g; };
     // 거대한 검이 칼끝부터 내리꽂혀 잠시 서 있다가 빛으로 흩어진다. fall: 떨어지는 시간
     function giant(id, x, z, yaw, fall, scale, onHit) {
       let hit = false; const len = Forms.FORM[id].len * scale;
-      return show('big-' + id, fall + 1.15, (k, o, dt, t) => { const u = unit(t / fall), out = unit((t - fall - 0.75) / 0.4), y = len * 0.78 + 34 * (1 - u * u); o.position.set(x, y + (hit ? sin(t * 55) * 0.12 * Math.exp(-(t - fall) * 9) : 0), z); o.rotation.set(PI, yaw, 0); o.scale.setScalar(scale * (1 - out)); if (u >= 1 && !hit) { hit = true; onHit(); } if (out > 0 && out < 1) fx.sparks(v.set(x + rnd(-0.8, 0.8), rnd(0.5, len * 0.8), z + rnd(-0.8, 0.8)), 6, '#fff0b8', 2, { size: 1.6, g: -1 }); }, null, () => plain(Sword.build({ shape: id, lv: 0 })));
+      return show('big-' + id, fall + 1.55, (k, o, dt, t) => { const u = unit(t / fall), out = unit((t - fall - 1.05) / 0.5), y = len * 0.78 + 34 * (1 - 0.14 * u - 0.86 * u ** 5); o.position.set(x, y + (hit ? sin(t * 55) * 0.12 * Math.exp(-(t - fall) * 9) : 0), z); o.rotation.set(PI, yaw, 0); o.scale.setScalar(scale * (1 - out)); if (u >= 1 && !hit) { hit = true; onHit(); } if (out > 0 && out < 1) fx.sparks(v.set(x + rnd(-0.8, 0.8), rnd(0.5, len * 0.8), z + rnd(-0.8, 0.8)), 6, '#fff0b8', 2, { size: 1.6, g: -1 }); }, null, () => plain(Sword.build({ shape: id, lv: 0 })));
     }
 
     function update(dt, time) {
@@ -153,7 +174,7 @@ window.Spells = (function () {
       spikes.visible = anySpike;
     }
     function clear() { for (const a of live) { a.end = null; drop(a); } live = []; for (const s of sp) s.life = 0; for (let i = 0; i < SP; i++) spikes.setMatrixAt(i, mx.makeScale(0, 0, 0)); spikes.instanceMatrix.needsUpdate = true; }
-    return { show, drop, warm, paint, lay, arc, wave, lunge, slit, crack, wind, pillar, beam, flash, dome, bolt, streak, string, spike, burst, missile, giant, update, clear, eye };
+    return { show, drop, warm, paint, lay, curve, bend, ribbon, arc, wave, lunge, slit, crack, wind, pillar, beam, flash, dome, bolt, streak, string, spike, burst, missile, giant, huge, update, clear, eye };
   }
   return { create, rnd, unit, smooth, pick };
 })();

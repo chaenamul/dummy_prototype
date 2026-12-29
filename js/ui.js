@@ -246,15 +246,15 @@ window.UI = (function () {
 
     // ── 창 ──
     // out: 창 밖을 눌러도 Esc를 누른 것처럼 닫힌다. 때리던 중에 뜬 창이 바로 닫히지 않게 잠깐은 듣지 않는다
-    let onEsc = null, out = false, born = 0, onBack = false; // onEsc: Esc를 누르면 할 일
+    let onEsc = null, out = false, born = 0, onBack = false, leaf = null; // leaf: 모바일 내비게이션 바가 함께 보이는 창('list' 검 목록, 'skill' 스킬트리), onEsc: Esc를 누르면 할 일
     $('modal').addEventListener('pointerdown', (e) => { onBack = e.target === e.currentTarget; });
     $('modal').addEventListener('click', (e) => { if (out && onBack && e.target === e.currentTarget && performance.now() - born > 700) { FX.Sound.click(); escape(); } });
     function modal(html, opt = {}) {
-      $('modal').hidden = false; $('modal').className = opt.cls || ''; $('sheet').innerHTML = html; refill(); onEsc = opt.esc || null; out = !!opt.out; born = performance.now();
+      $('modal').hidden = false; leaf = opt.leaf || null; $('modal').className = opt.cls || ''; $('sheet').innerHTML = html; refill(); onEsc = opt.esc || null; out = !!opt.out; born = performance.now();
       $('sheet').onclick = (e) => { const b = e.target.closest('button'); if (b && !b.disabled) opt.pick?.(b.dataset.v, b); };
     }
     const escape = () => onEsc?.();
-    const close = () => { $('modal').hidden = true; $('sheet').innerHTML = ''; };
+    const close = () => { $('modal').hidden = true; leaf = null; $('sheet').innerHTML = ''; };
     const isOpen = () => !$('modal').hidden;
 
     // ── 스킬트리. PC에서는 메뉴의 탭으로, 모바일에서는 창 하나로 나온다 ──
@@ -287,7 +287,7 @@ window.UI = (function () {
     const learn = () => { sure = false; act.learn(sel); redraw(); };
     function skillModal(done, id) {
       const shut = () => { redraw = null; close(); done(); };
-      modal(`<header><h2 id="modalTitle">스킬트리</h2>${L.opened(S) ? dpText() : ''}${btn('KeyK', '닫기', 'data-v="x"')}</header><div class="woods"></div>`, { cls: 'tree', out: true, esc: shut, pick: (v) => { if (v === 'x') shut(); else if (v === 'learn') learn(); else if (v === 'wipe') wipe(); } });
+      modal(`<header><h2 id="modalTitle">스킬트리</h2>${L.opened(S) ? dpText() : ''}${btn('KeyK', '닫기', 'data-v="x"')}</header><div class="woods"></div>`, { cls: 'tree', leaf: 'skill', out: true, esc: shut, pick: (v) => { if (v === 'x') shut(); else if (v === 'learn') learn(); else if (v === 'wipe') wipe(); } });
       woods(id);
     }
     addEventListener('resize', () => redraw?.());
@@ -372,7 +372,7 @@ window.UI = (function () {
     }
     function listModal(resume, back) {
       const was = $('sheet').querySelector('.swords'), y = $('sheet').querySelector('.page')?.scrollTop || 0;
-      modal(`<header><h2 id="modalTitle">검 목록</h2>${btn('Tab', '뒤로', 'data-v="x"')}</header><div class="page wide">${swordsHTML()}</div>`, { cls: 'tree', out: true, esc: resume, pick: (v) => { if (v === 'x') return back(); take(v); listModal(resume, back); } }); if (was) $('sheet').querySelector('.page').scrollTop = y; else seek();
+      modal(`<header><h2 id="modalTitle">검 목록</h2>${btn('Tab', '뒤로', 'data-v="x"')}</header><div class="page wide">${swordsHTML()}</div>`, { cls: 'tree', leaf: 'list', out: true, esc: resume, pick: (v) => { if (v === 'x') return back(); take(v); listModal(resume, back); } }); if (was) $('sheet').querySelector('.page').scrollTop = y; else seek();
     }
     const bag = (resume) => { const back = () => { close(); resume(); }; listModal(back, back); }; // 모바일 내비게이션 바에서 바로 여는 검 목록
     function statsModal(resume, reset, back) {
@@ -402,7 +402,7 @@ window.UI = (function () {
     return {
       kbd, set(s) { S = s; shownGold = s.gold; lastBody = ''; tab = 'anvil'; pick = 0; sel = redraw = turnPage = null; Tree.forget(); close(); },
       refresh() { purse(); panel(); }, foe, hpHit, hpHeal, call, toast, number, place, tick, panel, show, slide, tickGold, newSword, sword: () => (tab === 'anvil' ? at().id : S.held),
-      auto, skillModal, menuModal, toPage, turn, treeOpen: () => !!redraw, menuOpen: () => !!turnPage, pauseModal, bag, rebirthModal, veil, endModal, isOpen, escape, hotkey,
+      auto, skillModal, menuModal, toPage, turn, leafOpen: () => (isOpen() ? leaf : null), menuOpen: () => !!turnPage, pauseModal, bag, rebirthModal, veil, endModal, isOpen, escape, hotkey,
     };
   }
   return { create };

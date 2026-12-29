@@ -36,12 +36,12 @@ const dummies = (s, n) => Array.from({ length: n }, () => ({ hp: L.farmHp(s.farm
 }
 {
   // 도전용: 한 번 공격의 합계가 최대 체력 이상이어야 썰린다. 모자라면 아무 보상이 없고, 다음 공격은 처음부터다
-  const s = mk({ swords: { twin: 0 }, held: 'twin', stage: 9 }), one = L.duelRatio(s); assert(one < 1);
+  const s = mk({ swords: { twin: 0 }, held: 'twin', stage: 10 }), one = L.duelRatio(s); assert(one < 1);
   for (let n = 0; n < 50; n++) { const b = L.swing(s); for (let i = 0; i < 2; i++) { const { foe } = L.land(s, b, i, [], true, mid); assert(!foe.kill && foe.before === (i ? b.sum - foe.dmg : 0)); } }
-  assert(s.stage === 9 && s.gold === 0 && L.pending(s) === L.pending(mk({ stage: 9 })));
+  assert(s.stage === 10 && s.gold === 0 && L.pending(s) === L.pending(mk({ stage: 10 })));
   // 첫 타만으로는 모자라고 두 타를 합쳐야 썰리는 공격력. DP는 바로 주지 않고 환생할 때 받을 몫이 는다
-  const x = mk({ swords: { twin: 0 }, held: 'twin', stage: 7 }); while (L.duelRatio(x) < 1.05) x.swords.twin++;
-  const b = L.swing(x), a1 = L.land(x, b, 0, [], true, mid).foe; assert(!a1.kill && x.stage === 7); const a2 = L.land(x, b, 1, [], true, mid).foe; assert(a2.kill && x.stage === 8 && x.dp === 0 && a2.dp === L.dpOf(7) && x.stats.duel === 1);
+  const x = mk({ swords: { twin: 0 }, held: 'twin', stage: 8 }); while (L.duelRatio(x) < 1.05) x.swords.twin++;
+  const b = L.swing(x), a1 = L.land(x, b, 0, [], true, mid).foe; assert(!a1.kill && x.stage === 8); const a2 = L.land(x, b, 1, [], true, mid).foe; assert(a2.kill && x.stage === 9 && x.dp === 0 && a2.dp === L.dpOf(8) && x.stats.duel === 1);
   assert.equal(L.land(x, b, 1, [], true, mid).foe, null, '한 번 공격으로 하나만');
   // 넘친 데미지(over)를 그대로 옮긴다: 공격력과 상관없이 정해진 데미지가 들어간다
   const u = mk({ swords: { curse: 0 }, held: 'curse', farm: { p: 4 } }), [d1, d2] = dummies(u, 2), h1 = L.land(u, L.swing(u), 0, [d1], false, mid).hits[0], h2 = L.land(u, L.swing(u), 1, [d2], false, mid, h1.over).hits[0]; assert(h1.kill && h1.over > 0 && h2.dmg === h1.over);
@@ -59,13 +59,13 @@ const dummies = (s, n) => Array.from({ length: n }, () => ({ hp: L.farmHp(s.farm
   // 범위: 검마다 하나씩 정해져 있고, 여러 타의 합이 한 번 공격이다. 떠도는 타는 도전용에게 더 세게 들어간다
   assert.equal(L.SWORDS.length, 43); assert(new Set(L.SWORDS.map((w) => w.name)).size === 43 && new Set(L.DUMMIES).size === L.DUMMIES.length && L.GOAL === L.SWORDS.length);
   for (const { id, move } of L.SWORDS) { assert(L.reachOf(id) >= 2.4 && move.desc && move.hits.every((h) => h.n >= 1 && (h.x > 0 || id === 'curse')), id); }
-  assert.deepEqual(['wood', 'arc', 'curse', 'feather', 'flower', 'flying', 'void'].map(L.foeHits), [1, 11, 1, 16, 1, 36, 5]);
+  assert.deepEqual(['wood', 'arc', 'curse', 'feather', 'flower', 'flying', 'void'].map(L.foeHits), [1, 21, 1, 16, 1, 36, 5]);
   const at = { x: 0, z: 0, yaw: 0 }, on = (a, x, z) => L.inArea(a, at, x, z), A = (id) => L.SWORD[id].move.area; // 앞은 -z
   assert(on(A('long'), 0, -2) && !on(A('long'), 0, 2) && on(A('long'), 0, -4.2) && !on(A('long'), 0, -4.5) && on(A('long'), 0, -0.5) && !on(A('long'), 0.7, 0.2) && on(A('wave'), 0, 2) && !on(A('wave'), 0, 3) && on(A('wave'), 0, -4.8) && on(A('ring'), 0.8, -6) && !on(A('ring'), 1.4, -3) && !on(A('rapier'), 0, -6) && on(A('great'), 0, -5) && !on(A('great'), 0, -6) && on(A('cleaver'), 3, -1));
   // 글라디우스: 찌르기와 베기를 한 번씩 번갈아 한다. 찌르기는 줄지어 선 것을 둘까지만 꿰뚫는다
   const { hits, turns, areas } = L.SWORD.gladius.move, { gap } = L.FIELD; assert(turns && hits.every((h) => h.x === 1.2 && h.n === 1) && JSON.stringify(areas[1]) === JSON.stringify(A('gladius')) && L.blowOf('gladius') === 1.2 && L.foeHits('gladius') === 1);
   for (let d = 0.7; d < 2.8; d += 0.05) { const n = [0, 1, 2, 3].filter((k) => on(areas[0], 0, -d - k * gap)).length; assert(n === (d + gap <= 2.8 ? 2 : 1), d + ': ' + n); }
-  assert(L.hitText('gladius') === '찌르기 120%, 베기 120%' && L.hitText('arc') === '7,500% + 전기 3,000% x 10' && L.hitText('wood') === '100%');
+  assert(L.hitText('gladius') === '찌르기 120%, 베기 120%' && L.hitText('arc') === '7,500% + 전기 3,000% x 20' && L.hitText('wood') === '100%');
   // 목검을 들고 시작한다. 앞의 검이 있으면 다음 검이 보이고, 앞의 검이 +10이면 도전과 상관없이 골드로 제작한다
   const c = L.fresh(); c.gold = 1e9; assert(c.held === 'wood' && L.shown(c, 'wood') && L.shown(c, 'dagger') && !L.shown(c, 'gladius') && !L.known(c, 'dagger') && !L.ready(c, 'dagger') && !L.craft(c, 'dagger'));
   c.swords.wood = 10; c.gold = L.craftCost('dagger', M({})); assert(c.stage === 1 && L.ready(c, 'dagger') && L.known(c, 'dagger') && L.craft(c, 'dagger') && c.held === 'dagger' && c.gold === 0 && c.stats.crafted === 1 && c.seen === 2 && L.shown(c, 'gladius')); assert(!L.hold(c, 'dagger') && !L.hold(c, 'great') && L.hold(c, 'wood'));
@@ -105,9 +105,9 @@ const dummies = (s, n) => Array.from({ length: n }, () => ({ hp: L.farmHp(s.farm
   // 숫자 적기
   for (const [t, x] of [['1500', 1500], ['1,500', 1500], ['2.5M', 2.5e6], [' 3aa ', 3e15], ['1.2ab', 1.2e18], ['2ba', 2e93], ['7t', 7e12]]) near(L.parse(t), x, 1e-9); for (const t of ['', 'abc', '0', '-5', '1x', '1..2', '5 aaa']) assert(L.parse(t) === null, t);
   // 환생 배율: 만들어 본 검마다 1.6배로 골드만 는다. 예전 재질까지는 짚을 썰어도 이미 그만큼 벌고, 재질을 올릴수록 줄지 않으며, 닿은 뒤로는 다시 2배씩이다
-  { const r = mk({ stage: 8, swords: { twin: 0 }, held: 'twin' }), a = L.attack(mk()); near(L.riseTo(r), 1.6 ** 8); L.rebirth(r); assert(r.rise === 8 && L.attack(r) === a); near(L.riseOf(r), 1.6 ** 8); near(L.yieldOf(mk(), 5), 32); const q = L.backOf(r); near(L.yieldOf(r, 0), 1.6 ** 8 * 2 ** (q - 2)); for (let p = 0; p < q; p++) assert(L.yieldOf(r, p + 1) > L.yieldOf(r, p)); near(L.yieldOf(r, q + 1), 1.6 ** 8 * 2 ** (q + 1)); r.stage = 2; L.rebirth(r); assert(r.rise === 8, '덜 가고 환생해도 배율은 줄지 않는다'); }
+  { const r = mk({ stage: 8, swords: { saber: 0 }, held: 'saber' }), a = L.attack(mk()); near(L.riseTo(r), 1.6 ** 8); L.rebirth(r); assert(r.rise === 8 && L.attack(r) === a); near(L.riseOf(r), 1.6 ** 8); near(L.yieldOf(mk(), 5), 32); const q = L.backOf(r); near(L.yieldOf(r, 0), 1.6 ** 8 * 2 ** (q - 2)); for (let p = 0; p < q; p++) assert(L.yieldOf(r, p + 1) > L.yieldOf(r, p)); near(L.yieldOf(r, q + 1), 1.6 ** 8 * 2 ** (q + 1)); r.stage = 2; L.rebirth(r); assert(r.rise === 8, '덜 가고 환생해도 배율은 줄지 않는다'); }
   // 공격력 스킬은 곱하지 않고 더한다: 처음에는 크고, 검이 좋아지면 티가 나지 않는다
-  const late = mk({ swords: { great: 10 } }), late2 = mk({ swords: { great: 10 }, skills: { power: 5 } }); near(L.attack(late2) - L.attack(late), 500, 1e-3); assert(L.attack(late2) / L.attack(late) < 1.0001 && L.attack(mk({ skills: { power: 1 } })) / L.attack(mk()) === 6);
+  const late = mk({ swords: { saber: 10 } }), late2 = mk({ swords: { saber: 10 }, skills: { power: 5 } }); near(L.attack(late2) - L.attack(late), 500, 1e-3); assert(L.attack(late2) / L.attack(late) < 1.0001 && L.attack(mk({ skills: { power: 1 } })) / L.attack(mk()) === 6);
   // 시작 골드와 대물림: 배우는 즉시, 그리고 환생할 때마다 받는다. 초기화하고 다시 배워도 한 생에 두 번 받지 않는다
   const k = mk({ births: 1, dp: 1e4, skills: { haggle: 1, bargain: 1 } }); assert(L.learn(k, 'seed') && k.gold === 1e4 && L.learn(k, 'seed') && k.gold === 2e4 && L.learn(k, 'keep') && k.swords.wood === 10 && k.swords.dagger === 10 && k.seen === 2 && !L.owned(k, 'gladius')); k.gold = 5e6; L.wipe(k); const g = k.gold; for (const id of ['haggle', 'seed', 'seed']) assert(L.learn(k, id)); assert(k.gold === g && L.learn(k, 'seed') && k.gold === g + 1e4);
   k.skills.keep = 2; k.stage = 3; assert(L.rebirth(k) && k.gold === 3e4 && k.held === 'gladius' && Object.keys(k.swords).length === 3);

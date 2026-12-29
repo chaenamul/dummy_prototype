@@ -3,7 +3,7 @@ window.Folk = (function () {
   'use strict';
   const T = THREE, L = Logic, { merge, M, box, cyl } = World, UP = new T.Vector3(0, 1, 0), rnd = (a, b) => a + Math.random() * (b - a);
   const FONT = (px) => `500 ${px}px "SB Aggro", sans-serif`;
-  const paper = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return { c, x: c.getContext('2d'), t, w, h }; };
+  const paper = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }), t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return { c, x, t, w, h }; }; // willReadFrequently: 그림을 메모리에 두어, 고쳐 그린 것을 화면에 올릴 때 멈칫하지 않는다
   const round = (x, a, b, w, h, r) => { x.beginPath(); x.roundRect(a, b, w, h, r); };
 
   // 슬롯머신의 그림: 감, 금화, 검, 별, 왕관. s는 반지름쯤 되는 크기
@@ -54,27 +54,38 @@ window.Folk = (function () {
     }
 
     // ── 키패드 ── 기둥 위에 비스듬히 누운 숫자판. 맨 위 창에 건 골드가 뜬다
-    const KEYS = [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], ['0', 'x10', 'x1000'], ['초기화']], PW = 0.46, PH = 0.7, TOP = 118, pp = paper(360, 548), CH = (pp.h - TOP) / KEYS.length; // PW, PH: 판의 크기(미터), TOP: 창의 높이(px)
+    const KEYS = [['7', '8', '9'], ['4', '5', '6'], ['1', '2', '3'], ['0', 'x10', 'x1000'], ['초기화']], PW = 0.46, PH = 0.7, TOP = 118, W = 360, H = 548, CH = (H - TOP) / KEYS.length, faces = [0, 1, 2].map(() => paper(W, H)), glass = paper(W - 24, TOP - 22); // PW, PH: 판의 크기(미터), TOP: 창의 높이(px), faces: 보통, 가리킨, 눌린 판. 미리 그려 두고 버튼 자리만 겹쳐 보인다, glass: 건 골드가 뜨는 창
     const stand = base(world.pad), plate = new T.Group(); plate.position.set(0, 1.1, 0); plate.rotation.x = -0.62; stand.add(plate);
     stand.add(solid([{ geo: cyl(0.05, 0.06, 1.05, 10), color: '#d9a441', m: M(0, 0.52, -0.03) }, { geo: cyl(0.2, 0.24, 0.06, 18), color: '#d9a441', m: M(0, 0.03, -0.03) }], std({ flatShading: false, roughness: 0.35, metalness: 0.5 })));
     plate.add(solid([{ geo: box(PW + 0.05, PH + 0.05, 0.06), color: '#8f1a18', m: M(0, 0, -0.034) }], std({ roughness: 0.4 })));
-    { const m = new T.Mesh(new T.PlaneGeometry(PW, PH), new T.MeshBasicMaterial({ map: pp.t, toneMapped: false })); plate.add(m); }
+    // 판의 일부(px)를 덮는 그림
+    const patch = (p, a, b, w, h, z) => { const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: p.t, toneMapped: false })); m.scale.set((w / W) * PW, (h / H) * PH, 1); m.position.set(((a + w / 2) / W - 0.5) * PW, (0.5 - (b + h / 2) / H) * PH, z); plate.add(m); return m; };
+    patch(faces[0], 0, 0, W, H, 0); patch(glass, 12, 12, glass.w, glass.h, 0.001);
+    const cellOf = (k) => { const j = KEYS.findIndex((r) => r.includes(k)), i = KEYS[j].indexOf(k), w = (W - 16) / KEYS[j].length; return [8 + i * w, TOP + j * CH, w, CH]; };
+    const over = [1, 2].map((n) => Object.fromEntries(KEYS.flat().map((k) => { const [a, b, w, h] = cellOf(k), m = patch(faces[n], a, b, w, h, 0.001 * n + 0.0005), uv = m.geometry.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, (a + uv.getX(i) * w) / W, 1 - (b + (1 - uv.getY(i)) * h) / H); m.visible = false; return [k, m]; })));
     let hot = null, sunk = null, sunkT = 0, bet = -1, alarm = 0; // hot: 가리키고 있는 버튼, sunk: 막 눌린 버튼, alarm: 창이 붉게 깜빡이는 시간
-    function drawPad() {
-      const { x, w } = pp; x.fillStyle = '#5e0f12'; x.fillRect(0, 0, w, pp.h); round(x, 12, 12, w - 24, TOP - 22, 12); x.fillStyle = alarm > 0 ? '#5a1010' : '#0c2a26'; x.fill();
-      x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = 'rgba(160,255,214,.75)'; x.font = FONT(22); x.fillText('건 골드', 26, 34); const t = money(Math.max(0, bet)); x.textAlign = 'right'; x.fillStyle = alarm > 0 ? '#ff8a7a' : '#7dffc4'; x.font = FONT(t.length > 7 ? 40 : 52); x.fillText(t, w - 26, 76);
-      KEYS.forEach((row, j) => row.forEach((k, i) => { const cw = (w - 16) / row.length, a = 8 + i * cw + 6, b = TOP + j * CH + 5, W = cw - 12, H = CH - 12, on = k === hot, down = k === sunk, clear = row.length === 1; round(x, a, b + 5, W, H, 12); x.fillStyle = clear ? '#5a0d0a' : k[0] === 'x' ? '#8a5a06' : '#a08a62'; x.fill(); round(x, a, b + (down ? 5 : 0), W, H, 12); x.fillStyle = clear ? (on ? '#ff6a4f' : '#d6402b') : k[0] === 'x' ? (on ? '#ffe27a' : '#ffc93a') : on ? '#ffffff' : '#f4e6c6'; x.fill(); if (on) { x.strokeStyle = '#fff'; x.lineWidth = 5; x.stroke(); } x.fillStyle = clear ? '#fff' : '#3a1a10'; x.textAlign = 'center'; x.font = FONT(k.length > 4 ? 27 : k.length > 3 ? 32 : 40); x.fillText(k, a + W / 2, b + H / 2 + 4 + (down ? 5 : 0)); }));
-      pp.t.needsUpdate = true;
+    // 세 판은 글꼴을 읽었을 때만 그린다
+    function drawFaces() {
+      faces.forEach(({ x, t }, n) => {
+        x.fillStyle = '#5e0f12'; x.fillRect(0, 0, W, H); x.textBaseline = 'middle'; x.textAlign = 'center'; const on = n > 0, dy = n === 2 ? 5 : 0;
+        for (const k of KEYS.flat()) { const [ca, cb, cw] = cellOf(k), a = ca + 6, b = cb + 5, w = cw - 12, h = CH - 12, clear = k === '초기화'; round(x, a, b + 5, w, h, 12); x.fillStyle = clear ? '#5a0d0a' : k[0] === 'x' ? '#8a5a06' : '#a08a62'; x.fill(); round(x, a, b + dy, w, h, 12); x.fillStyle = clear ? (on ? '#ff6a4f' : '#d6402b') : k[0] === 'x' ? (on ? '#ffe27a' : '#ffc93a') : on ? '#ffffff' : '#f4e6c6'; x.fill(); if (on) { x.strokeStyle = '#fff'; x.lineWidth = 5; x.stroke(); } x.fillStyle = clear ? '#fff' : '#3a1a10'; x.font = FONT(k.length > 4 ? 27 : k.length > 3 ? 32 : 40); x.fillText(k, a + w / 2, b + h / 2 + 4 + dy); }
+        t.needsUpdate = true; world.renderer.initTexture(t);
+      });
     }
+    function drawPad() { // 건 골드가 뜨는 창
+      const { x, w, h } = glass; x.fillStyle = '#5e0f12'; x.fillRect(0, 0, w, h); round(x, 0, 0, w, h, 12); x.fillStyle = alarm > 0 ? '#5a1010' : '#0c2a26'; x.fill();
+      x.textBaseline = 'middle'; x.textAlign = 'left'; x.fillStyle = 'rgba(160,255,214,.75)'; x.font = FONT(22); x.fillText('건 골드', 14, 22); const t = money(Math.max(0, bet)); x.textAlign = 'right'; x.fillStyle = alarm > 0 ? '#ff8a7a' : '#7dffc4'; x.font = FONT(t.length > 7 ? 40 : 52); x.fillText(t, w - 14, 64); glass.t.needsUpdate = true;
+    }
+    const press = (k) => { if (sunk) over[1][sunk].visible = false; sunk = k; if (k) over[1][k].visible = true; };
     const lo = new T.Vector3(), ld = new T.Vector3();
     // 시선이 가리키는 버튼. 손이 닿지 않으면 null
     function keyAt({ o, d }) {
       plate.worldToLocal(lo.copy(o)); plate.worldToLocal(ld.copy(o).add(d)); ld.sub(lo); if (ld.z > -1e-4) return null; const t = -lo.z / ld.z; if (t < 0 || t > 2.6) return null;
-      const u = (lo.x + ld.x * t) / PW + 0.5, v = 0.5 - (lo.y + ld.y * t) / PH; if (u < 0 || u > 1 || v < 0 || v > 1) return null; const y = v * pp.h - TOP; if (y < 0) return ''; const row = KEYS[Math.min(KEYS.length - 1, Math.floor(y / CH))]; return row[Math.min(row.length - 1, Math.floor(u * row.length))];
+      const u = (lo.x + ld.x * t) / PW + 0.5, v = 0.5 - (lo.y + ld.y * t) / PH; if (u < 0 || u > 1 || v < 0 || v > 1) return null; const y = v * H - TOP; if (y < 0) return ''; const row = KEYS[Math.min(KEYS.length - 1, Math.floor(y / CH))]; return row[Math.min(row.length - 1, Math.floor(u * row.length))];
     }
-    const point = (k) => { if (k !== hot) { hot = k; drawPad(); } };
+    const point = (k) => { if (k !== hot) { if (hot) over[0][hot].visible = false; hot = k; if (k) over[0][k].visible = true; } };
     function type(S, k) { // 버튼을 누른다
-      const b = S.slot.bet; L.setBet(S, k === '초기화' ? 0 : k === 'x10' ? b * 10 : k === 'x1000' ? b * 1000 : b * 10 + +k); Snd.beep(k === '초기화' ? -7 : k[0] === 'x' ? 9 : +k); sunk = k; sunkT = 0.12; bet = S.slot.bet; drawPad();
+      const b = S.slot.bet; L.setBet(S, k === '초기화' ? 0 : k === 'x10' ? b * 10 : k === 'x1000' ? b * 1000 : b * 10 + +k); Snd.beep(k === '초기화' ? -7 : k[0] === 'x' ? 9 : +k); press(k); sunkT = 0.12; bet = S.slot.bet; drawPad();
     }
 
     // ── 도는 세 칸 ──
@@ -121,7 +132,7 @@ window.Folk = (function () {
     let clock = 0, tickT = 0;
     function update(dt, P, S) {
       clock += dt; slot.busy = spinT >= 0; for (let i = jobs.length - 1; i >= 0; i--) if ((jobs[i].t -= dt) <= 0) jobs.splice(i, 1)[0].fn();
-      if (S.slot.bet !== bet) { bet = S.slot.bet; drawPad(); } if (sunk && (sunkT -= dt) <= 0) { sunk = null; drawPad(); } if (alarm > 0 && (alarm -= dt) <= 0) drawPad();
+      if (S.slot.bet !== bet) { bet = S.slot.bet; drawPad(); } if (sunk && (sunkT -= dt) <= 0) press(null); if (alarm > 0 && (alarm -= dt) <= 0) drawPad();
       // 세 칸
       if (spinT >= 0) {
         spinT += dt; let tick = false;
@@ -139,7 +150,7 @@ window.Folk = (function () {
     }
     const warn = () => { alarm = 0.6; drawPad(); };
     function reset(S) { jobs.length = 0; spinT = -1; onStop = null; strips.forEach((s) => (s.done = true)); bet = S.slot.bet; if (S.slot.win) setReels([S.slot.hit, S.slot.hit, S.slot.hit]); for (const n of all) { if (!n.up) stand2(n, false); n.falling = false; n.y = 0; } drawPad(); drawReels(); }
-    const inked = () => { for (const fn of fonts) fn(); drawPad(); drawReels(); }; inked(); document.fonts?.load('40px "SB Aggro"', '건골드초기화0123456789x/').then(inked).catch(() => {});
+    const inked = () => { for (const fn of fonts) fn(); drawFaces(); drawPad(); drawReels(); }; inked(); document.fonts?.load('40px "SB Aggro"', '건골드초기화0123456789x/').then(inked).catch(() => {});
     return { get busy() { return all.some((n) => n.falling || Math.abs(n.vx) + Math.abs(n.vz) > 0.02); }, all, merchant, slot, shake, cut, spin, celebrate, keyAt, point, type, warn, update, reset, get spinning() { return spinT >= 0; }, get key() { return hot; } };
   }
   const fonts = []; // 글꼴을 읽은 뒤에 다시 그릴 것들

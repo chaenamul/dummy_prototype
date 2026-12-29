@@ -33,7 +33,7 @@ window.Forms = (function () {
     star: { color: '#1b2350', metal: 0.4, rough: 0.2, tex: 'stars', glow: '#dfeaff', gi: 1.8, wrap: '#d9dcf0', trim: '#aebcff' },
     void: { color: '#120c1f', metal: 0.5, rough: 0.12, tex: 'stars', glow: '#9a5cff', gi: 2, wrap: '#1a1130', trim: '#4b3a78' },
     light: { color: '#dffcff', metal: 0, rough: 0.4, tex: 'plain', glow: '#8ff2ff', gi: 2.2, wrap: '#23282e', trim: '#c5ccd3' },
-    curse: { color: '#23202b', metal: 0.5, rough: 0.35, tex: 'veins', glow: '#3dff92', gi: 1.1, wrap: '#3b3226', trim: '#5d5a66' },
+    curse: { color: '#23202b', metal: 0.5, rough: 0.35, tex: 'veins', glow: '#e0142c', gi: 1.2, wrap: '#2c0d12', trim: '#5a3a42' },
     heaven: { color: '#fbf6e6', metal: 0.7, rough: 0.16, tex: 'marble', glow: '#ffe9ac', gi: 0.35, wrap: '#f3ead2', trim: '#ffd46a' },
   };
 
@@ -148,11 +148,11 @@ window.Forms = (function () {
       more: (y) => [P(cyl(0.032, 0.032, 0.06, 18), 0, y + 0.02, 0, PI / 2), P(ring(0.2, 0.006, 0.95), 0, y + 0.035, 0.02, 0, 0, PI / 2 - 0.475)], cloth: (y, b) => C('#c22b2b', P(cone(0.018, 0.13, 7), 0, b - 0.11), P(ball(0.014), 0, b - 0.045)) },
     { no: 24, id: 'seven', /* 칠지도 */ look: 'gold', grip: 0.2,
       blades: [{ len: 1.0, wide: 0.026, thick: 0.012, w: (k) => (1 - 0.1 * k) * tip(k, 0.88, 0.9) }, ...[0, 1, 2, 3, 4, 5].map((i) => { const s = i % 2 ? 1 : -1; return { len: 0.24, wide: 0.021, thick: 0.01, w: (k) => (0.9 + 0.2 * k) * tip(k, 0.72, 0.9), at: [0, 0.14 + i * 0.112, 0], pts: [[s * 0.008, 0], [s * 0.05, 0.02], [s * 0.088, 0.06], [s * 0.1, 0.14], [s * 0.094, 0.21]] }; })], guard: G.oval(0.036, 0.8) },
-    { no: 46, id: 'curse', /* 티르빙 */ look: 'curse', grip: 0.28, halo: '#4dff9a',
+    { no: 46, id: 'curse', /* 티르빙 */ look: 'curse', grip: 0.28, halo: '#d0142a',
       blades: [{ len: 1.12, wide: 0.058, thick: 0.015, w: (k) => (0.95 - 0.2 * k) * tip(k, 0.8, 0.85), l: (k) => 0.75 + 0.45 * jag(k, 9, 5), r: (k) => (0.9 + 0.35 * saw(k, 6)) * (1 - 0.55 * bump(k, 0.52, 0.03)), bend: (k) => 0.05 * sin(k * 5.5), N: 120 }],
       guard: (y) => [...C('#e9ddc0', P(ball(0.054), 0, y + 0.022, 0.006, 0, 0, 0, 1, 1.02, 0.85), P(box(0.052, 0.036, 0.05), 0, y - 0.024, 0.012)), ...both((s) => P(tube([[s * 0.04, y + 0.03], [s * 0.11, y + 0.02], [s * 0.15, y + 0.07], [s * 0.12, y + 0.14]], 0.012, 20)))],
-      glow: (y) => C('#5dffa8', ...both((s) => P(ball(0.0135), s * 0.02, y + 0.022, 0.044)), P(cone(0.006, 0.014, 3), 0, y + 0.001, 0.05)), cloth: (y) => C('#b9ab8c', ...[0.13, 0.165, 0.2].map((h, i) => P(ring(0.05, 0.011), 0.01, y + h, 0, PI / 2 + 0.2 * (i - 1), 0, 0, 1, 0.42, 1))),
-      floats: [0, 1, 2].map((i) => ({ geo: new T.SphereGeometry(0.022, 10, 8).scale(1, 1.5, 1), color: '#7dffba', lit: true, at: [0, 0.35 + i * 0.26, 0], orbit: [0.14, 1.2 - i * 0.2, i * 2.1] })) },
+      glow: (y) => C('#ff3448', ...both((s) => P(ball(0.0135), s * 0.02, y + 0.022, 0.044)), P(cone(0.006, 0.014, 3), 0, y + 0.001, 0.05)), cloth: (y) => C('#b9ab8c', ...[0.13, 0.165, 0.2].map((h, i) => P(ring(0.05, 0.011), 0.01, y + h, 0, PI / 2 + 0.2 * (i - 1), 0, 0, 1, 0.42, 1))),
+      floats: [0, 1, 2].map((i) => ({ geo: new T.SphereGeometry(0.022, 10, 8).scale(1, 1.5, 1), color: '#ff3a4c', lit: true, at: [0, 0.35 + i * 0.26, 0], orbit: [0.14, 1.2 - i * 0.2, i * 2.1] })) },
     { no: 30, id: 'ice', /* 빙검 */ look: 'ice', grip: 0.24, halo: '#7fdcff',
       blades: [{ len: 1.08, wide: 0.05, thick: 0.024, cut: 'gem', w: (k) => (1 - 0.7 * k) * (1 - 0.32 * saw(k, 5)) * tip(k, 0.9, 1), N: 90 }, ...[[-1, 0.1, 0.24], [1, 0.22, 0.22], [-1, 0.36, 0.19], [1, 0.48, 0.16], [-1, 0.62, 0.13]].map(([s, y, len]) => ({ len, wide: 0.017, thick: 0.012, cut: 'gem', w: (k) => 1 - k * 0.97, at: [s * 0.02, y, 0], rz: s * -0.5, N: 8 }))], guard: G.none(),
       more: (y) => both((s) => [P(cone(0.02, 0.16, 5), s * 0.075, y + 0.015, 0, 0, 0, s * -1.35), P(cone(0.014, 0.1, 5), s * 0.045, y - 0.035, 0, 0, 0, s * -2.2)]).flat() },
